@@ -1,0 +1,22 @@
+/* Mantine 已提供完整样式，这里只做少量页面级补充 */
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background-color: #f5f8f6;
+  color: #2f3e37;
+}
+
+/* 表格里的长文本换行显示 */
+.cell-clamp {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}

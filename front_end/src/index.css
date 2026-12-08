@@ -1,0 +1,54 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    @apply bg-paper font-sans text-ink antialiased;
+    /* 清晨树洞外的两团柔光 */
+    background-image:
+      radial-gradient(120% 55% at 50% -12%, rgba(87, 161, 131, 0.1), transparent 62%),
+      radial-gradient(90% 40% at 105% 2%, rgba(123, 168, 198, 0.08), transparent 60%);
+    background-attachment: fixed;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* 移动端点击不要出现蓝色高亮块 */
+  a,
+  button {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* 输入框在 iOS 上的默认样式重置 */
+  input,
+  textarea {
+    font-family: inherit;
+  }
+}
+
+@layer utilities {
+  /* 适配 iPhone 底部安全区 */
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  /* 隐藏滚动条但保留滚动能力 */
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}

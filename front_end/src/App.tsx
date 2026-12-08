@@ -1,0 +1,34 @@
+import { createBrowserRouter, RouterProvider } from 'react-router-dom'
+import { ErrorBoundary } from '@/components/ErrorBoundary'
+import CreatePost from '@/pages/CreatePost'
+import Home from '@/pages/Home'
+import Layout from '@/pages/Layout'
+import NotFound from '@/pages/NotFound'
+import PostDetail from '@/pages/PostDetail'
+
+/**
+ * 路由表（React Router v6）
+ *   /            树洞广场
+ *   /create      发帖
+ *   /post/:id    帖子详情
+ */
+export const router = createBrowserRouter([
+  {
+    path: '/',
+    element: <Layout />,
+    children: [
+      { index: true, element: <Home /> },
+      { path: 'create', element: <CreatePost /> },
+      { path: 'post/:id', element: <PostDetail /> },
+      { path: '*', element: <NotFound /> },
+    ],
+  },
+])
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <RouterProvider router={router} />
+    </ErrorBoundary>
+  )
+}
