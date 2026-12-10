@@ -132,6 +132,13 @@ const DELETE = []
  */
 const SECRET_PATTERN = /(^|\/)(\.env(\..*)?|\.dev\.vars|.*\.pem|.*\.key|id_rsa|credentials\.json)$/
 
+/** 例外：.env.example 是纯占位模板（不含真实值），要进仓库 */
+const SECRET_ALLOW = new Set([
+  'back_end/.env.example',
+  'back_end_api/.env.example',
+  'front_end/.env.example',
+])
+
 console.log('【1/5】确认 token 与远端状态')
 const who = await gh(`/user`)
 console.log(`   登录身份：${who.login}`)
@@ -168,7 +175,7 @@ for (const rel of FILES) {
 let uploaded = 0
 const blocked = []
 for (const rel of toSync) {
-  if (SECRET_PATTERN.test(rel)) {
+  if (SECRET_PATTERN.test(rel) && !SECRET_ALLOW.has(rel)) {
     blocked.push(rel)
     continue
   }
