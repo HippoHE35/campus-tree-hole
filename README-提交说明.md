@@ -121,6 +121,10 @@ reports  (id uuid PK, post_id uuid FK→posts, reason text, created_at timestamp
 - 树洞广场：卡片式瀑布流、按时间倒序、滚动到底自动加载下一页
 - 发帖：500 字上限 + 实时字数统计 + 图片上传（Storage `images` 桶，≤5MB）
 - 帖子详情：完整正文 + 配图 + 评论列表 + 底部固定评论输入框
+- 举报：详情页底部「举报」入口，底部弹出面板选理由 + 选填补充说明（≤100 字）
+  · 理由按「标签：补充说明」入库，与后台列表和种子数据同格式
+  · 用 localStorage 记住已举报的帖子，避免同一条重复提交
+  · 面板用 React portal 挂到 body，避开祖先 transform 对 fixed 定位的干扰
 
 **PC 端后台**
 - 管理员登录：口令换取服务端签发的 JWT，token 存 localStorage
