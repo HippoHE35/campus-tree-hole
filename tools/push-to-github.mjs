@@ -25,17 +25,15 @@ const OWNER = 'HippoHE35'
 const REPO = 'campus-tree-hole'
 const BRANCH = 'main'
 const MESSAGE =
-  '树洞：产品定位从「校园树洞」泛化为面向所有人的匿名倾诉平台\n\n' +
-  '- 全项目展示名与文案改为「树洞」，去掉校园限定\n' +
-  '- 演示内容扩充到 29 条，覆盖职场、亲密关系、家庭、独居、失眠、宠物、\n' +
-  '  旅行、自我怀疑、身体、友情、搬家、考证、生病、省钱、陌生人善意、\n' +
-  '  副业、雨天、父母老去等各类人群与处境\n' +
-  '- 演示内容抽成 front_end/tools/demo-content.mjs 一份数据源，\n' +
-  '  seed-demo.mjs 改为按内容幂等全量同步（删→写帖→挂评论→挂举报）\n' +
-  '- 新增一条「广告帖」并配套举报记录，用来演示\n' +
-  '  「用户举报 → 后台待处理 → 判定成立删除原帖」的完整链路\n' +
-  '- 域名说明文档与架构图补充说明：pages.dev 地址是 Cloudflare 自动分配的\n' +
-  '  部署地址（工程名沿用初版命名），产品展示名与内容已与校园无关'
+  '树洞：修正演示数据说明，移除会污染数据的旧举报种子脚本\n\n' +
+  '- 新增 tools/diff-remote.mjs：推送前比对远端仓库与本地工作区的文件差异，\n' +
+  '  避免推上去一个内容完全相同的空 commit\n' +
+  '- 删除 back_end_api/tools/seed-reports.mjs：这是旧版脚本，会清空全部举报，\n' +
+  '  再把 3 条通用举报挂到当前最新的 3 条帖子上；而 seed-demo.mjs 现在已经\n' +
+  '  一并负责帖子 / 评论 / 举报，两个脚本同时跑会互相覆盖\n' +
+  '- README.md、front_end/README.md、deploy/部署指南.md：演示数据数量由\n' +
+  '  10 帖 / 3 评论 / 3 举报 更新为 29 帖 / 22 评论 / 4 举报\n' +
+  '- docs/数据库设计说明.md：数据量与线上现状对齐（35 帖 / 24 评论 / 4 举报）'
 
 /**
  * **新增**文件清单（远端仓库里还没有的）
@@ -107,6 +105,7 @@ const FILES = [
   'tools/check-live-bundle.mjs',
   'tools/config-back-end-pages.mjs',
   'tools/diagnose-page.mjs',
+  'tools/diff-remote.mjs',
   'tools/find-in-bundle.mjs',
   'tools/github-api.mjs',
   'tools/list-remote-tree.mjs',
@@ -122,7 +121,13 @@ const FILES = [
   'tools/verify-source-zip.mjs',
 ]
 
-/** 远端要删除的文件 */
+/**
+ * 远端要删除的文件
+ * ------------------------------------------------------------------
+ * 一般不用手写：同步循环里发现「远端有、本地没有」会自动记成删除。
+ * 这里留给那些远端有、本地也还有、但要主动从仓库里摘掉的文件。
+ * ⚠️ 不要和自动删除的路径重复，否则 tree 接口会收到两条同路径条目。
+ */
 const DELETE = []
 
 /**

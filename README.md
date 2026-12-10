@@ -125,16 +125,20 @@ cd back_end  && npm run build
 
 ## 七、演示数据
 
-库里现在有 10 条演示帖子、3 条评论、3 条演示举报。
+库里现在有 29 条演示帖子、22 条评论、4 条演示举报（3 条待处理 + 1 条已处理）。
+另有少量访客真实发的帖子，会和演示数据一起保留。
 
 ```bash
-# 灌入 / 重建演示数据
+# 灌入 / 重建演示数据（帖子 + 评论 + 举报一条命令搞定）
 cd front_end && node tools/seed-demo.mjs
-cd back_end_api && node tools/seed-reports.mjs
 
-# 清空演示数据
+# 清空演示数据（按 demo-ids.json 里记录的 ID 精确删除，只删演示数据）
 cd front_end && node tools/clear-demo.mjs
 ```
+
+> 演示数据全部来自 `front_end/tools/demo-content.mjs` 这一份数据源，
+> `seed-demo.mjs` 按内容精确匹配做幂等全量同步（删 → 写帖 → 挂评论 → 挂举报），
+> 可以反复执行，结果始终一致，且**不会误删访客发的真实帖子**。
 
 ## 八、下一步
 

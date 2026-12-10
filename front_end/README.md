@@ -109,7 +109,7 @@ npm run typecheck  # 只跑类型检查
 
 | 脚本 | 作用 |
 |---|---|
-| `node tools/seed-demo.mjs` | 灌入 10 条演示帖子 + 3 条评论（ID 记录在 `demo-ids.json`） |
+| `node tools/seed-demo.mjs` | 灌入 29 条演示帖子 + 22 条评论 + 4 条举报（ID 记录在 `demo-ids.json`，内容源 `tools/demo-content.mjs`） |
 | `node tools/clear-demo.mjs` | 按记录的 ID 精确清空演示数据 |
 | `node tools/serve-dist.mjs [端口]` | 零依赖静态服务器，托管 `dist/`（带 SPA 路由回退） |
 | `node tools/screenshot.mjs <目录> [宽] [高] [地址]` | 无头 Edge 批量截图（Node 24 原生 WebSocket，无需 puppeteer） |
