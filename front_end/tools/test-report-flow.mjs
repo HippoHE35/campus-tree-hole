@@ -189,6 +189,10 @@ try {
   if (await waitForText(cdp, '举报这条树洞')) ok('举报面板已弹出')
   else bad('举报面板没弹出')
 
+  // 面板有 0.4 秒的淡入动画（animate-fade-up），动画没结束就截图会拍到半透明的一帧，
+  // 底下的正文和评论框会透出来，看着像布局错了 —— 等动画结束再拍。
+  await sleep(900)
+
   if (SHOT_DIR) {
     await mkdir(SHOT_DIR, { recursive: true })
     const shot = await cdp.send('Page.captureScreenshot', { format: 'png' })
@@ -207,8 +211,12 @@ try {
   else bad('没找到理由选项')
 
   const detail = '端到端测试自动提交，请忽略'
+  // ⚠️ 必须限定在举报面板里找 textarea：
+  //    页面底部还有一个评论输入框，而面板是 portal 到 body 的（排在 DOM 最后），
+  //    直接 document.querySelector('textarea') 会抓到评论框，
+  //    字打进了评论框，举报理由就只剩标签了。
   await cdp.evaluate(`(() => {
-    const ta = document.querySelector('textarea');
+    const ta = document.querySelector('[role="dialog"] textarea');
     if (ta) ta.focus();
     return !!ta;
   })()`)
@@ -218,7 +226,7 @@ try {
   }
   await sleep(300)
   const typed = await cdp.evaluate(
-    `document.querySelector('textarea')?.value?.length || 0`,
+    `document.querySelector('[role="dialog"] textarea')?.value?.length || 0`,
   )
   if (typed === detail.length) ok(`补充说明已输入（${typed} 字）`)
   else bad('补充说明没输全', `实际 ${typed} 字`)
