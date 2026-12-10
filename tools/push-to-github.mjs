@@ -25,15 +25,23 @@ const OWNER = 'HippoHE35'
 const REPO = 'campus-tree-hole'
 const BRANCH = 'main'
 const MESSAGE =
-  '树洞：修正演示数据说明，移除会污染数据的旧举报种子脚本\n\n' +
-  '- 新增 tools/diff-remote.mjs：推送前比对远端仓库与本地工作区的文件差异，\n' +
+  '树洞：修正举报状态回退时的处理时间残留，补齐回归脚本\n\n' +
+  '- store.js：状态退回「待处理」时清空 handled_at / handled_by。\n' +
+  '  以前从「已处理」退回「待处理」时旧的处理时间会留在库里，\n' +
+  '  导致一条 status=open 的举报却带着处理时间，语义自相矛盾\n' +
+  '- store.js：PATCH 响应的 handledAt 改为「status=open 时直接返回 null」，\n' +
+  '  不再用 `row.handled_at || handledAt || null` 兜底 —— 库里的合法 null\n' +
+  '  会被 || 当成「没取到值」，回退成请求里传进来的时间戳\n' +
+  '- 新增 back_end_api/tools/test-clear-handled-at.mjs：状态回退的回归脚本，\n' +
+  '  finally 还原数据，不留痕迹\n' +
+  '- 新增 tools/final-check.mjs：交付前总核验（站点可访问 / bundle 无「校园」残留 /\n' +
+  '  线上数据量与文档一致 / 仓库无密钥）\n' +
+  '- 新增 tools/diff-remote.mjs：推送前比对远端仓库与本地工作区的差异，\n' +
   '  避免推上去一个内容完全相同的空 commit\n' +
-  '- 删除 back_end_api/tools/seed-reports.mjs：这是旧版脚本，会清空全部举报，\n' +
-  '  再把 3 条通用举报挂到当前最新的 3 条帖子上；而 seed-demo.mjs 现在已经\n' +
-  '  一并负责帖子 / 评论 / 举报，两个脚本同时跑会互相覆盖\n' +
-  '- README.md、front_end/README.md、deploy/部署指南.md：演示数据数量由\n' +
-  '  10 帖 / 3 评论 / 3 举报 更新为 29 帖 / 22 评论 / 4 举报\n' +
-  '- docs/数据库设计说明.md：数据量与线上现状对齐（35 帖 / 24 评论 / 4 举报）'
+  '- 删除 back_end_api/tools/seed-reports.mjs：旧版脚本会清空全部举报再挂到最新 3 条\n' +
+  '  帖子上，与 seed-demo.mjs 互相覆盖，已由 seed-demo.mjs 统一负责\n' +
+  '- README.md、front_end/README.md、deploy/部署指南.md：演示数据数量更新为\n' +
+  '  29 帖 / 22 评论 / 4 举报'
 
 /**
  * **新增**文件清单（远端仓库里还没有的）
@@ -77,6 +85,7 @@ const FILES = [
   'back_end_api/tools/gen-password-hash.mjs',
   'back_end_api/tools/keepalive-login.mjs',
   'back_end_api/tools/set-pages-secrets.mjs',
+  'back_end_api/tools/test-clear-handled-at.mjs',
   'back_end_api/tools/test-report-status.mjs',
   'back_end_api/wrangler.jsonc',
   'back_end_api/wrangler.worker.jsonc',
@@ -106,6 +115,7 @@ const FILES = [
   'tools/config-back-end-pages.mjs',
   'tools/diagnose-page.mjs',
   'tools/diff-remote.mjs',
+  'tools/final-check.mjs',
   'tools/find-in-bundle.mjs',
   'tools/github-api.mjs',
   'tools/list-remote-tree.mjs',

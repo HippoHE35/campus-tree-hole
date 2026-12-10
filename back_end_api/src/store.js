@@ -410,6 +410,14 @@ export function createStore(config) {
     if (handledBy) patch.handled_by = handledBy
     if (handledAt) patch.handled_at = handledAt
 
+    // 退回「待处理」时，把处理人和处理时间一起清掉。
+    // 否则一条状态是 open 的举报会带着旧的 handled_at —— 语义上自相矛盾
+    // （还没处理却写着处理时间），回退演示数据后也会留下脏值。
+    if (status === 'open') {
+      patch.handled_at = null
+      patch.handled_by = null
+    }
+
     const updated = await db.update('reports', { id: `eq.${id}` }, patch)
     if (updated.error) {
       return {
@@ -435,7 +443,11 @@ export function createStore(config) {
         reason: row.reason,
         createdAt: row.created_at,
         status: row.status || status,
-        handledAt: row.handled_at || handledAt || null,
+        // ⚠️ 这里不能写成 `row.handled_at || handledAt || null`：
+        //   退回「待处理」时数据库里的 handled_at 是**合法的 null**，
+        //   但 || 会把它当成「没取到值」，回退到本次请求传进来的时间戳，
+        //   结果数据库已经清空、接口却还报着旧的处理时间（自相矛盾）。
+        handledAt: status === 'open' ? null : row.handled_at || handledAt || null,
       },
     }
   }
