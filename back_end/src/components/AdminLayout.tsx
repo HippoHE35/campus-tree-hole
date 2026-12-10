@@ -46,7 +46,7 @@ export function AdminLayout() {
           <Group gap="sm">
             <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" />
             <Text fw={600} size="lg" c="ink.8">
-              校园树洞 · 管理后台
+              树洞 · 管理后台
             </Text>
           </Group>
 

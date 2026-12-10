@@ -1,4 +1,4 @@
-# 校园树洞 · 手机端前台（front_end）
+# 树洞 · 手机端前台（front_end）
 
 匿名倾诉平台的用户端，**移动端优先**，React 18 + TypeScript + Vite + Tailwind CSS + React Router v6，数据层直接对接 Supabase。
 

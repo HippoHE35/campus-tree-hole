@@ -1,5 +1,5 @@
 /**
- * 一键启动「校园树洞」全部服务
+ * 一键启动「树洞」全部服务
  * ------------------------------------------------------------------
  * 用法：node start.js
  *
@@ -98,7 +98,7 @@ for (const service of SERVICES) {
 
 console.log(`
 ${COLOR.dim}────────────────────────────────────────────${COLOR.reset}
-  校园树洞已启动
+  树洞已启动
 ${COLOR.dim}────────────────────────────────────────────${COLOR.reset}
   ${COLOR.api}接口层 back_end_api${COLOR.reset}  http://127.0.0.1:4100
   ${COLOR.front}手机端前台 front_end${COLOR.reset}  http://127.0.0.1:8100

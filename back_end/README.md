@@ -1,4 +1,4 @@
-# 校园树洞 · PC 端管理后台（back_end）
+# 树洞 · PC 端管理后台（back_end）
 
 React 18 + TypeScript + Vite + **Mantine 7** + React Router v6 的后台管理端。
 

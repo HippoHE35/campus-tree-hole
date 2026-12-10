@@ -37,7 +37,12 @@ const MESSAGE =
   '- 域名说明文档与架构图补充说明：pages.dev 地址是 Cloudflare 自动分配的\n' +
   '  部署地址（工程名沿用初版命名），产品展示名与内容已与校园无关'
 
-/** 需要上传的文件（相对仓库根） */
+/**
+ * **新增**文件清单（远端仓库里还没有的）
+ * ------------------------------------------------------------------
+ * 远端已存在的文件会自动全量同步，不用在这里列；
+ * 这里只列「新建的」，不然每次加文件都得记得补一次（漏了就传不上去）。
+ */
 const FILES = [
   '.gitignore',
   'README.md',
@@ -120,6 +125,13 @@ const FILES = [
 /** 远端要删除的文件 */
 const DELETE = []
 
+/**
+ * 密钥防护：这些路径一律不允许上传
+ * ⚠️ 自动同步会遍历整个远端树，必须有这道闸，
+ *    否则哪次不小心把 .env 提交上去，密钥就进仓库了。
+ */
+const SECRET_PATTERN = /(^|\/)(\.env(\..*)?|\.dev\.vars|.*\.pem|.*\.key|id_rsa|credentials\.json)$/
+
 console.log('【1/5】确认 token 与远端状态')
 const who = await gh(`/user`)
 console.log(`   登录身份：${who.login}`)
@@ -133,13 +145,41 @@ console.log(`   远端最新提交：${String(headCommit.message || '').split('\
 
 console.log('\n【2/5】上传改动文件为 blob')
 const treeEntries = []
+
+// 以**远端仓库树**为基准：远端已有的文件，本地存在的就一并同步。
+// 早期版本只上传一份手写的 FILES 清单，改名/新增文件一旦忘了加进去，
+// 构建会成功但线上跑的还是旧代码 —— 这个坑踩过两次，不能再靠人记。
+const remoteTree = await gh(
+  `/repos/${OWNER}/${REPO}/git/trees/${baseTree}?recursive=1`,
+)
+const remotePaths = (remoteTree.tree || [])
+  .filter((n) => n.type === 'blob')
+  .map((n) => n.path)
+
+// 新增文件（远端还没有的）走显式清单
+const newFiles = FILES.filter((rel) => !remotePaths.includes(rel))
+const toSync = [...new Set([...remotePaths, ...newFiles])]
+
+// 本地有、远端没有、且不在显式清单里的新文件，也要带上（否则新文件永远传不上去）
 for (const rel of FILES) {
+  if (!toSync.includes(rel)) toSync.push(rel)
+}
+
+let uploaded = 0
+const blocked = []
+for (const rel of toSync) {
+  if (SECRET_PATTERN.test(rel)) {
+    blocked.push(rel)
+    continue
+  }
   const abs = path.join(ROOT, rel)
   let buf
   try {
     buf = await readFile(abs)
   } catch {
-    console.log(`   ⚠️ 本地不存在，跳过：${rel}`)
+    // 远端有但本地没了 → 记成删除
+    treeEntries.push({ path: rel, mode: '100644', type: 'blob', sha: null })
+    console.log(`   🗑 远端有本地没有，删除：${rel}`)
     continue
   }
   const blob = await gh(`/repos/${OWNER}/${REPO}/git/blobs`, {
@@ -147,12 +187,16 @@ for (const rel of FILES) {
     body: { content: buf.toString('base64'), encoding: 'base64' },
   })
   treeEntries.push({ path: rel, mode: '100644', type: 'blob', sha: blob.sha })
+  uploaded += 1
   process.stdout.write('.')
 }
 for (const rel of DELETE) {
   treeEntries.push({ path: rel, mode: '100644', type: 'blob', sha: null })
 }
-console.log(`\n   上传 ${treeEntries.length} 个文件`)
+console.log(`\n   同步 ${uploaded} 个文件（远端树 ${remotePaths.length} + 新增 ${newFiles.length}）`)
+if (blocked.length) {
+  console.log(`   🔒 跳过 ${blocked.length} 个疑似密钥文件：${blocked.join(', ')}`)
+}
 
 console.log('\n【3/5】生成新 tree')
 const tree = await gh(`/repos/${OWNER}/${REPO}/git/trees`, {

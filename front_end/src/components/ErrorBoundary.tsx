@@ -19,7 +19,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 
   override componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error('[校园树洞] 渲染异常：', error, info)
+    console.error('[树洞] 渲染异常：', error, info)
   }
 
   override render() {

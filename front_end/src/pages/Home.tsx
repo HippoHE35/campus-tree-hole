@@ -26,7 +26,7 @@ export default function Home() {
       <header className="sticky top-0 z-20 border-b border-black/[0.05] bg-paper/85 backdrop-blur-xl">
         <div className="mx-auto flex max-w-md items-center justify-between px-4 py-3.5">
           <div>
-            <h1 className="font-serif text-[22px] font-semibold tracking-wide text-ink">校园树洞</h1>
+            <h1 className="font-serif text-[22px] font-semibold tracking-wide text-ink">树洞</h1>
             <p className="mt-0.5 text-[11px] text-ink-faint">说出心事，有人安静地接着</p>
           </div>
 

@@ -1,9 +1,10 @@
-# 校园树洞 · 后端接口层（back_end_api）
+# 树洞 · 后端接口层（back_end_api）
 
 连接「前台 / 后台」与「Supabase 数据库」的中间层。**零第三方依赖**，只 Node 内置模块与 Web 标准 API，因此同一份代码可以：
 
 - 本地跑：`node src/server.js`
-- 部署到 Cloudflare Workers：`export default { fetch: handler }`
+- 部署到 Cloudflare Pages Functions：`functions/api/[[path]].js`（线上实际使用的形态）
+- 部署到 Cloudflare Workers：`export default { fetch: handler }`（国际备用配置 `wrangler.worker.jsonc`）
 
 ## 快速开始
 
