@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>校园树洞 · 核心业务流程图</title>
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      body {
+        width: 1400px;
+        padding: 48px 56px;
+        background: #fff;
+        font-family: "Microsoft YaHei", "PingFang SC", -apple-system, sans-serif;
+        color: #2f3e37;
+      }
+      h1 { font-size: 30px; font-weight: 700; letter-spacing: 1px; }
+      .sub { margin-top: 8px; font-size: 15px; color: #687a70; }
+      .rule { height: 3px; width: 72px; background: #57a183; border-radius: 2px; margin: 20px 0 30px; }
+
+      .flows { display: flex; gap: 34px; align-items: flex-start; }
+      .flow { flex: 1; }
+      .flow-head {
+        display: flex; align-items: center; gap: 12px; margin-bottom: 20px;
+        padding-bottom: 12px; border-bottom: 2px solid;
+      }
+      .flow-head .no {
+        width: 34px; height: 34px; border-radius: 9px; color: #fff;
+        display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700;
+      }
+      .flow-head h2 { font-size: 19px; font-weight: 700; }
+      .flow-head .who { font-size: 13px; color: #7e8e86; margin-left: auto; }
+
+      .steps { display: flex; flex-direction: column; gap: 0; }
+      .step { display: flex; gap: 14px; }
+      .rail { width: 26px; display: flex; flex-direction: column; align-items: center; flex-shrink: 0; }
+      .dot {
+        width: 14px; height: 14px; border-radius: 50%; margin-top: 16px; flex-shrink: 0;
+        border: 3px solid #fff; box-shadow: 0 0 0 2px currentColor;
+      }
+      .connector { flex: 1; width: 2px; background: #dce6e0; min-height: 26px; }
+      .step-body { padding-bottom: 18px; flex: 1; }
+      .step-body h3 { font-size: 15.5px; font-weight: 600; margin-bottom: 5px; }
+      .step-body p { font-size: 13.5px; color: #687a70; line-height: 1.8; }
+      .step-body .mono {
+        font-family: Consolas, Menlo, monospace; font-size: 12.5px;
+        background: #f1f5f3; border-radius: 5px; padding: 1px 6px; color: #3e8168;
+      }
+      .note {
+        margin-top: 6px; font-size: 12.5px; padding: 7px 11px; border-radius: 7px; line-height: 1.7;
+      }
+      .note.ok { background: #eef7f2; color: #3e8168; }
+      .note.warn { background: #fdf3e7; color: #a8763a; }
+      .note.err { background: #fdeeee; color: #b85c5c; }
+
+      .g-front { color: #57a183; }
+      .g-api { color: #7ba8c6; }
+      .g-back { color: #d8a75c; }
+      .g-db { color: #8e9aa8; }
+
+      .footer { margin-top: 28px; padding-top: 18px; border-top: 1px dashed #d5e0da; font-size: 13px; color: #7e8e86; line-height: 1.9; }
+      .footer b { color: #4a5c53; }
+    </style>
+  </head>
+  <body>
+    <h1>校园树洞 · 核心业务流程图</h1>
+    <div class="sub">前台匿名互动链路 与 后台管理链路（对应后端接口层的鉴权边界）</div>
+    <div class="rule"></div>
+
+    <div class="flows">
+      <!-- 流程一 -->
+      <div class="flow">
+        <div class="flow-head" style="border-color: #57a183">
+          <div class="no g-front" style="background: #57a183">1</div>
+          <h2>前台 · 匿名发帖与评论</h2>
+          <span class="who">用户 → 前台 → Supabase</span>
+        </div>
+        <div class="steps">
+          <div class="step">
+            <div class="rail"><div class="dot g-front"></div><div class="connector"></div></div>
+            <div class="step-body">
+              <h3>进入树洞广场</h3>
+              <p>前台用 <span class="mono">publishable key</span> 直接查询 <span class="mono">posts</span> 表，按 <span class="mono">created_at desc</span> 倒序取 12 条，滚动到底自动加载下一页。</p>
+            </div>
+          </div>
+          <div class="step">
+            <div class="rail"><div class="dot g-front"></div><div class="connector"></div></div>
+            <div class="step-body">
+              <h3>发布树洞</h3>
+              <p>输入正文（≤500 字，可选配图）。配图先上传到 Storage 公开桶 <span class="mono">images</span>，拿到公开 URL 再一起写入。</p>
+              <div class="note ok">写入权限由 Supabase 的 RLS 策略约束，无需登录。</div>
+            </div>
+          </div>
+          <div class="step">
+            <div class="rail"><div class="dot g-db"></div><div class="connector"></div></div>
+            <div class="step-body">
+              <h3>落库</h3>
+              <p>Postgres 写入 <span class="mono">posts</span>，返回自增 id，前台跳转到详情页实时展示。</p>
+            </div>
+          </div>
+          <div class="step">
+            <div class="rail"><div class="dot g-db"></div><div class="connector"></div></div>
+            <div class="step-body">
+              <h3>发表评论</h3>
+              <p>详情页底部固定输入框，提交后写入 <span class="mono">comments</span>（外键关联 <span class="mono">post_id</span>），列表即时刷新。</p>
+            </div>
+          </div>
+          <div class="step">
+            <div class="rail"><div class="dot g-front"></div></div>
+            <div class="step-body">
+              <h3>举报树洞</h3>
+              <p>提交举报原因写入 <span class="mono">reports</span>，状态初值 <span class="mono">open</span>，等待管理员处理。</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 流程二 -->
+      <div class="flow">
+        <div class="flow-head" style="border-color: #d8a75c">
+          <div class="no g-back" style="background: #d8a75c">2</div>
+          <h2>后台 · 登录与管理</h2>
+          <span class="who">管理员 → 后台 → 接口层 → Supabase</span>
+        </div>
+        <div class="steps">
+          <div class="step">
+            <div class="rail"><div class="dot g-back"></div><div class="connector"></div></div>
+            <div class="step-body">
+              <h3>提交管理员口令</h3>
+              <p>后台调用 <span class="mono">POST /api/admin/login</span>，口令本身不落库，接口层用 PBKDF2-SHA256 哈希比对。</p>
+              <div class="note err">口令错误 → 401 INVALID_CREDENTIALS，不放行。</div>
+            </div>
+          </div>
+          <div class="step">
+            <div class="rail"><div class="dot g-api"></div><div class="connector"></div></div>
+            <div class="step-body">
+              <h3>签发 JWT</h3>
+              <p>校验通过后由接口层用 <span class="mono">JWT_SECRET</span> 签发 HS256 令牌（含 <span class="mono">sub</span>、<span class="mono">exp</span>），后台存入 localStorage。</p>
+            </div>
+          </div>
+          <div class="step">
+            <div class="rail"><div class="dot g-back"></div><div class="connector"></div></div>
+            <div class="step-body">
+              <h3>后续每次请求都带令牌</h3>
+              <p>后台所有 <span class="mono">/api/admin/*</span> 请求都带 <span class="mono">Authorization: Bearer &lt;token&gt;</span>。</p>
+            </div>
+          </div>
+          <div class="step">
+            <div class="rail"><div class="dot g-api"></div><div class="connector"></div></div>
+            <div class="step-body">
+              <h3>接口层强制鉴权</h3>
+              <p>每个管理接口都先验签并检查有效期，令牌无效直接 401；密钥（service key）始终留在服务端，浏览器拿不到。</p>
+              <div class="note warn">令牌失效时后台会自动清登录态并跳回登录页，不停留在错误页。</div>
+            </div>
+          </div>
+          <div class="step">
+            <div class="rail"><div class="dot g-db"></div><div class="connector"></div></div>
+            <div class="step-body">
+              <h3>执行管理操作</h3>
+              <p>看板聚合统计、列表分页与搜索、删除树洞/评论、更新举报状态（可选连带删除原帖）。删除帖子时其评论与举报随外键级联清除。</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">
+      <b>鉴权边界：</b>接口层对所有 <span class="mono">/api/admin/*</span> 路由强制校验令牌，
+      未授权请求一律 401；前台接口与数据库的公开读写由 Supabase RLS 策略控制。
+    </div>
+  </body>
+</html>

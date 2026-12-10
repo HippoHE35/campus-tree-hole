@@ -11,7 +11,7 @@
 技术栈：React 18 + TypeScript + Vite + Tailwind CSS（前台）
         React 18 + TypeScript + Vite + Mantine 7（后台）
         Supabase（数据库 / API / 对象存储）
-        Cloudflare Pages（前端托管）+ Cloudflare Workers（后端接口）
+        Cloudflare Pages（前端托管）+ Cloudflare Pages Functions（后端接口层）
 
 ----------------------------------------------------------------
 
@@ -75,9 +75,9 @@ PC 端后台：
   · 前台根目录 front_end，构建命令 npm run build，输出目录 dist
   · 后台根目录 back_end，构建命令 npm run build，输出目录 dist
 
-后端接口：Cloudflare Workers
-  · 根目录 back_end_api，入口 src/worker.js
-  · 密钥通过 Workers Secrets 管理，不进入代码仓库
+后端接口：Cloudflare Pages Functions
+  · 根目录 back_end_api，入口 functions/api/[[path]].js
+  · 密钥通过 Pages Secrets 管理，不进入代码仓库
 
 ----------------------------------------------------------------
 

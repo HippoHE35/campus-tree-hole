@@ -22,14 +22,15 @@
 │  ├─ src/hooks/         useAuth（token 持久化）
 │  └─ tools/             静态服务（带 /api 代理）/ 截图脚本
 │
-├─ back_end_api/         后端接口层（Node 零第三方依赖，可部署 Cloudflare Workers）
+├─ back_end_api/         后端接口层（Node 零第三方依赖，可部署 Cloudflare Pages Functions）
+│  ├─ functions/api/     [[path]].js —— Pages Functions 入口（编译后作为 _worker.js 运行）
 │  ├─ src/handler.js     Request → Response 主处理器
 │  ├─ src/store.js       数据访问层（所有 Supabase 读写收口在此）
 │  ├─ src/routes/        admin.js（后台接口）/ public.js（健康检查）
 │  ├─ src/auth.js        PBKDF2 口令哈希 + HS256 JWT
 │  ├─ src/supabase.js    PostgREST 极简客户端
 │  ├─ supabase/          建表 SQL + RLS + Storage 桶脚本
-│  └─ tools/smoke.mjs    端到端自检脚本
+│  └─ tools/             自检脚本 / 部署脚本 / 密钥工具
 │
 ├─ deploy/               Cloudflare 部署配置
 ├─ docs/
@@ -132,7 +133,7 @@ reports  (id uuid PK, post_id uuid FK→posts, reason text, created_at timestamp
 - 全部 `/api/admin/*` 强制校验 token，越权直接 401
 - 口令 PBKDF2-SHA256 哈希，token HS256 JWT
 - 统一响应格式：`{ data }` / `{ error: { code, message } }`
-- 零第三方依赖，同一份代码可部署到 Cloudflare Workers
+- 零第三方依赖，同一份代码可部署到 Cloudflare Pages Functions（也保留了 Workers 版配置）
 
 ---
 
@@ -146,14 +147,20 @@ PC 端后台 ──Bearer JWT──▶ back_end_api ──┘（service_role / a
 
 - 前台直连 Supabase，公开读写由 RLS 规则约束
 - 后台不直连数据库，所有操作经过接口层，密钥不进浏览器
-- 接口层只依赖 Node 内置模块与 Web 标准 API，可原样部署到 Cloudflare Workers
+- 接口层只依赖 Node 内置模块与 Web 标准 API，可原样部署到 Cloudflare Pages Functions
+- **为什么不用 Workers**：Cloudflare Workers 的默认域名 `xxx.workers.dev`
+  在中国大陆被 DNS 污染且 SNI 封禁，实测 TCP 443 直接超时；
+  `pages.dev` 则畅通无阻，因此接口层改用 Pages Functions 部署
+  （入口 `functions/api/[[path]].js`，编译产物作为 Pages 的 `_worker.js` 运行）
 
 ---
 
 ## 六、线上部署要点
 
-1. 接口层 → Cloudflare Workers：`SUPABASE_URL` / `SUPABASE_KEY` / `ADMIN_PASSWORD_HASH` / `JWT_SECRET` 配成环境变量（密钥用 `wrangler secret put`）
+1. 接口层 → Cloudflare Pages Functions：`SUPABASE_URL` / `SUPABASE_KEY` /
+   `ADMIN_PASSWORD_HASH` / `JWT_SECRET` 配成环境变量（密钥用 `wrangler secret put`，
+   注意 PowerShell 管道会追加 CRLF 损坏密钥，需用 Node `child_process` 精确写字节）
 2. 前台 / 后台 → Cloudflare Pages，构建命令 `npm run build`，输出目录 `dist`
-3. 后台的 `VITE_API_BASE` 填 Workers 的线上地址
+3. 后台的 `VITE_API_BASE` 填接口层线上地址 `https://campus-tree-hole-api.pages.dev`
 4. 部署完**务必自己点开域名确认能访问**，再写进域名说明文档
 5. 生产环境把 `SUPABASE_KEY` 换成 service_role，并收紧 RLS 的写策略

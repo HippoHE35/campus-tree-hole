@@ -1,6 +1,7 @@
 # 接口文档
 
-所有接口由 `back_end_api` 提供，基址 `http://127.0.0.1:4100`（线上为 Workers 地址）。
+所有接口由 `back_end_api` 提供，基址 `http://127.0.0.1:4100`
+（线上为接口层地址 `https://campus-tree-hole-api.pages.dev`）。
 
 ## 响应格式
 

@@ -17,7 +17,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(__dirname, '..')
 
 /** 打包时要包含的顶层目录 / 文件 */
-const INCLUDE = ['front_end', 'back_end', 'back_end_api', 'deploy', 'docs']
+const INCLUDE = ['front_end', 'back_end', 'back_end_api', 'deploy', 'docs', 'tools']
 
 /** 单个文件要包含的顶层文件 */
 const INCLUDE_FILES = ['start.js', 'README.md', '.gitignore', 'README-提交说明.md']

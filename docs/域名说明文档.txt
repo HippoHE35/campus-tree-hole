@@ -11,7 +11,7 @@
 技术栈：React 18 + TypeScript + Vite + Tailwind CSS（前台）
         React 18 + TypeScript + Vite + Mantine 7（后台）
         Supabase（数据库 / API / 对象存储）
-        Cloudflare Pages（前端托管）+ Cloudflare Workers（后端接口）
+        Cloudflare Pages（前端托管）+ Cloudflare Pages Functions（后端接口层）
 
 ----------------------------------------------------------------
 
@@ -76,14 +76,16 @@ PC 端后台：
   · 前台根目录 front_end，构建命令 npm run build，输出目录 dist
   · 后台根目录 back_end，构建命令 npm run build，输出目录 dist
   · 环境变量：前台 VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY
-             后台 VITE_API_BASE（指向 Workers 接口地址）
+             后台 VITE_API_BASE（指向接口层地址 https://campus-tree-hole-api.pages.dev）
 
 后端接口：Cloudflare Pages Functions
   · 项目名 campus-tree-hole-api，源码在 back_end_api
-  · 入口 functions/api/[[path].js，编译后作为 Pages 的 _worker.js 运行
+  · 入口 functions/api/[[path]].js，编译后作为 Pages 的 _worker.js 运行
   · 密钥通过 Pages Secrets 管理，不进入代码仓库
   · 之所以不用 Cloudflare Workers：xxx.workers.dev 在中国大陆
     被 DNS 污染 + SNI 封禁，实测 TCP 443 直接超时，国内外都访问不了
+  · Workers 版本作为国际备用另存于
+    https://campus-treehole-api.2544513799.workers.dev（国内不可达）
 
 ----------------------------------------------------------------
 

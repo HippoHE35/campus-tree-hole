@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>校园树洞 · 系统架构图</title>
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      body {
+        width: 2000px;
+        padding: 48px 56px;
+        background: #ffffff;
+        font-family: "Microsoft YaHei", "PingFang SC", -apple-system, sans-serif;
+        color: #2f3e37;
+      }
+      h1 { font-size: 30px; font-weight: 700; letter-spacing: 1px; }
+      .sub { margin-top: 8px; font-size: 15px; color: #687a70; }
+      .rule { height: 3px; width: 72px; background: #57a183; border-radius: 2px; margin: 20px 0 34px; }
+
+      .row { display: flex; align-items: stretch; gap: 0; }
+      .col { display: flex; flex-direction: column; justify-content: center; }
+
+      .box {
+        border-radius: 14px;
+        padding: 22px 26px;
+        border: 2px solid;
+        background: #fff;
+      }
+      .box h2 { font-size: 19px; font-weight: 700; margin-bottom: 4px; }
+      .box .tag { font-size: 13px; color: #687a70; margin-bottom: 14px; }
+      .box ul { list-style: none; }
+      .box li { font-size: 14px; line-height: 1.95; color: #3f5249; padding-left: 16px; position: relative; }
+      .box li::before { content: "▸"; position: absolute; left: 0; color: #9fb3a9; }
+      .box li b { color: #2f3e37; font-weight: 600; }
+      .mono { font-family: Consolas, Menlo, monospace; font-size: 12.5px; color: #3e8168; }
+
+      .front { border-color: #57a183; background: #f4faf7; }
+      .api   { border-color: #7ba8c6; background: #f3f8fc; }
+      .back  { border-color: #d8a75c; background: #fdf8f0; }
+      .db    { border-color: #8e9aa8; background: #f6f8fa; }
+
+      .arrow-col { width: 200px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+      .arrow-label { font-size: 13.5px; color: #4a5c53; text-align: center; line-height: 1.6; white-space: nowrap; }
+      .arrow-label b { color: #3e8168; }
+      .line { width: 100%; height: 2px; background: #b9c9c1; margin: 7px 0; position: relative; }
+      .line::after {
+        content: ""; position: absolute; right: -1px; top: -5px;
+        border-left: 11px solid #b9c9c1; border-top: 6px solid transparent; border-bottom: 6px solid transparent;
+      }
+      .line.back-dir::after { right: auto; left: -1px; border-left: none; border-right: 11px solid #b9c9c1; }
+      .line-label { font-size: 12px; color: #7e8e86; margin-bottom: 5px; white-space: nowrap; }
+
+      .db-wrap { margin-top: 30px; }
+      .footer { margin-top: 34px; padding-top: 18px; border-top: 1px dashed #d5e0da; font-size: 13px; color: #7e8e86; line-height: 1.9; }
+      .footer b { color: #4a5c53; }
+    </style>
+  </head>
+  <body>
+    <h1>校园树洞 · 系统架构图</h1>
+    <div class="sub">手机端前台 + PC 端后台 + 后端接口层，三部分全部部署在 Cloudflare，数据库使用 Supabase（无需自购服务器）</div>
+    <div class="rule"></div>
+
+    <div class="row">
+      <!-- 前台 -->
+      <div class="col">
+        <div class="box front" style="width: 320px">
+          <h2>① 手机端前台</h2>
+          <div class="tag">front_end · Cloudflare Pages</div>
+          <ul>
+            <li>React 18 + TypeScript + Vite</li>
+            <li>Tailwind CSS + React Router v6</li>
+            <li>树洞广场 / 发帖 / 详情评论</li>
+            <li class="mono">campus-tree-hole.pages.dev</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="arrow-col">
+        <div class="line-label">HTTPS · publishable key</div>
+        <div class="line"></div>
+        <div class="arrow-label"><b>公开读写</b><br />受 RLS 策略约束</div>
+      </div>
+
+      <!-- 数据库 -->
+      <div class="col">
+        <div class="box db" style="width: 310px">
+          <h2>Supabase 数据库</h2>
+          <div class="tag">Postgres + RLS + Storage</div>
+          <ul>
+            <li><b>posts</b> 树洞帖子</li>
+            <li><b>comments</b> 评论</li>
+            <li><b>reports</b> 举报</li>
+            <li><b>images</b> 公开桶（配图）</li>
+            <li>行级安全策略已开启</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="arrow-col">
+        <div class="line-label">HTTPS · 服务端密钥</div>
+        <div class="line"></div>
+        <div class="arrow-label"><b>服务端读写</b><br />密钥不进浏览器</div>
+      </div>
+
+      <!-- 接口层 -->
+      <div class="col">
+        <div class="box api" style="width: 320px">
+          <h2>③ 后端接口层</h2>
+          <div class="tag">back_end_api · Cloudflare Pages Functions</div>
+          <ul>
+            <li>Node 零第三方依赖（纯 Web API）</li>
+            <li>PBKDF2 口令哈希 + HS256 JWT</li>
+            <li>统一响应 <span class="mono">{ data } / { error }</span></li>
+            <li class="mono">campus-tree-hole-api.pages.dev</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="arrow-col">
+        <div class="line-label">HTTPS · Bearer JWT</div>
+        <div class="line"></div>
+        <div class="arrow-label"><b>鉴权后调用</b><br />越权直接 401</div>
+      </div>
+
+      <!-- 后台 -->
+      <div class="col">
+        <div class="box back" style="width: 320px">
+          <h2>② PC 端后台</h2>
+          <div class="tag">back_end · Cloudflare Pages</div>
+          <ul>
+            <li>React 18 + TypeScript + Vite</li>
+            <li>Mantine 7 + React Router v6</li>
+            <li>看板 / 树洞 / 评论 / 举报</li>
+            <li class="mono">campus-tree-hole-admin.pages.dev</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="db-wrap" style="display: flex; gap: 30px; font-size: 13.5px; color: #5a6c63; line-height: 1.9">
+      <div style="flex: 1; background: #f6f8fa; border: 1px dashed #cbd7d0; border-radius: 10px; padding: 14px 18px">
+        <b style="color:#2f3e37">部署说明</b><br />
+        三个站点全部在 Cloudflare 上，<span class="mono">pages.dev</span> 域名开箱即用，不用买域名、不用备案、不用服务器。
+      </div>
+      <div style="flex: 1; background: #f6f8fa; border: 1px dashed #cbd7d0; border-radius: 10px; padding: 14px 18px">
+        <b style="color:#2f3e37">为什么后台不直连数据库</b><br />
+        删除等敏感操作必须持有服务端签发的令牌，密钥只留在接口层，浏览器里永远看不到。
+      </div>
+      <div style="flex: 1; background: #f6f8fa; border: 1px dashed #cbd7d0; border-radius: 10px; padding: 14px 18px">
+        <b style="color:#2f3e37">为什么前台可以直连</b><br />
+        匿名平台的读写权限由 RLS 策略统一约束，避免为「树洞广场」这类公开读额外架一层代理。
+      </div>
+    </div>
+
+    <div class="footer">
+      <b>技术选型说明：</b>接口层部署为 Cloudflare <b>Pages Functions</b> 而非 Workers —— Workers 的默认域名
+      <span class="mono">xxx.workers.dev</span> 在中国大陆被 DNS 污染 + SNI 封禁（实测 TCP 443 直接超时），
+      改用同属 Cloudflare 的 <span class="mono">xxx.pages.dev</span> 才能正常访问。
+    </div>
+  </body>
+</html>
