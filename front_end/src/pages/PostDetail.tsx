@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom'
 import { CommentComposer } from '@/components/CommentComposer'
 import { CommentItem } from '@/components/CommentItem'
 import { PageHeader } from '@/components/PageHeader'
+import { ReportButton } from '@/components/ReportButton'
 import { ErrorState } from '@/components/States'
 import { useComments } from '@/hooks/useComments'
 import { supabase } from '@/lib/supabaseClient'
@@ -121,9 +122,12 @@ export default function PostDetail() {
             />
           ) : null}
 
-          <p className="mt-4 border-t border-black/[0.05] pt-3 text-[11px] text-ink-faint">
-            {formatFullTime(post.createdAt)} · 匿名
-          </p>
+          <div className="mt-4 flex items-center justify-between gap-3 border-t border-black/[0.05] pt-3">
+            <p className="text-[11px] text-ink-faint">
+              {formatFullTime(post.createdAt)} · 匿名
+            </p>
+            <ReportButton postId={post.id} />
+          </div>
         </article>
 
         {/* 评论区 */}

@@ -70,18 +70,30 @@ export interface Database {
           post_id: string
           reason: string
           created_at: string
+          /** 处理状态：open 待处理 / handled 已处理 / rejected 已驳回 */
+          status: string
+          /** 处理时间，未处理时为 null */
+          handled_at: string | null
+          /** 处理人，未处理时为 null */
+          handled_by: string | null
         }
         Insert: {
           id?: string
           post_id: string
           reason: string
           created_at?: string
+          status?: string
+          handled_at?: string | null
+          handled_by?: string | null
         }
         Update: {
           id?: string
           post_id?: string
           reason?: string
           created_at?: string
+          status?: string
+          handled_at?: string | null
+          handled_by?: string | null
         }
         Relationships: [
           {

@@ -25,14 +25,16 @@ const OWNER = 'HippoHE35'
 const REPO = 'campus-tree-hole'
 const BRANCH = 'main'
 const MESSAGE =
-  '校园树洞：后台数据看板加自动刷新 + 列表页加刷新入口\n\n' +
-  '- 数据看板原先只在组件挂载时取一次数，页面开着再也不更新，\n' +
-  '  右上角「更新于」显示的是接口生成快照的时刻，看着像数据卡住了\n' +
-  '- 现在：每 30 秒自动重新取数，页面切到后台暂停轮询、切回来立刻补一次，\n' +
-  '  右上角加「立即刷新」按钮，并显示「N 秒前刷新」\n' +
-  '- 自动刷新失败不清空看板，只在角落提示警告，避免误判成没数据\n' +
-  '- 树洞 / 评论 / 举报管理三个列表页加「刷新」按钮和「最后刷新」时间戳\n' +
-  '  （列表页不做自动轮询，避免表格每 30 秒闪一次加载态）'
+  '校园树洞：前台补上举报入口，打通业务闭环\n\n' +
+  '- 之前前台完全没有举报功能：REPORT_REASONS 常量定义了却没人用，\n' +
+  '  reports 表的类型写了却没有任何 insert 调用，\n' +
+  '  后台「举报处理」只能处理没有用户入口产生的种子数据\n' +
+  '- 帖子详情页底部新增「举报」入口，点开是底部弹出的举报面板：\n' +
+  '  5 个举报理由 + 选填补充说明（100 字）+ 提交\n' +
+  '- 举报理由按「标签：补充说明」的格式入库，和库里已有的种子数据同格式\n' +
+  '- 用 localStorage 记住已举报的帖子，避免同一条重复提交\n' +
+  '- 面板打开时锁住背景滚动，提交失败保留已选内容并给出错误提示\n' +
+  '- database.ts 的 reports 类型补上 status / handled_at / handled_by 三列'
 
 /** 需要上传的文件（相对仓库根） */
 const FILES = [
@@ -83,6 +85,9 @@ const FILES = [
   'docs/域名说明文档.txt',
   'docs/作业要求逐条对照说明.txt',
   'docs/数据库设计说明.md',
+  'front_end/src/components/ReportButton.tsx',
+  'front_end/src/pages/PostDetail.tsx',
+  'front_end/src/types/database.ts',
   'front_end/tools/screenshot.mjs',
   'front_end/tools/serve-dist.mjs',
   'front_end/vite.config.ts',
