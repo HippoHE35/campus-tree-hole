@@ -1,4 +1,4 @@
-# 校园树洞 · 提交说明
+# 树洞 · 提交说明
 
 匿名倾诉平台，包含**手机端前台**、**PC 端后台**、**后端接口层**三部分。
 
@@ -7,7 +7,7 @@
 ## 一、目录结构
 
 ```
-校园树洞-源码包/
+树洞-源码包/
 ├─ front_end/            手机端前台（React 18 + TS + Vite + Tailwind + RRv6）
 │  ├─ src/pages/         Home 广场 / CreatePost 发帖 / PostDetail 详情+评论
 │  ├─ src/components/    PostCard / ImageUploader / CommentComposer / PageHeader …

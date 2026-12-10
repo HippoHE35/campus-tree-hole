@@ -1,4 +1,4 @@
-# 校园树洞 · 期末大作业
+# 树洞 · 期末大作业
 
 匿名倾诉平台，**手机端前台 + PC 端后台 + 后端接口层**三件套。
 技术栈：React 18 + TypeScript + Vite + Tailwind CSS / Mantine 7 / Supabase / React Router v6。

@@ -25,16 +25,17 @@ const OWNER = 'HippoHE35'
 const REPO = 'campus-tree-hole'
 const BRANCH = 'main'
 const MESSAGE =
-  '校园树洞：前台补上举报入口，打通业务闭环\n\n' +
-  '- 之前前台完全没有举报功能：REPORT_REASONS 常量定义了却没人用，\n' +
-  '  reports 表的类型写了却没有任何 insert 调用，\n' +
-  '  后台「举报处理」只能处理没有用户入口产生的种子数据\n' +
-  '- 帖子详情页底部新增「举报」入口，点开是底部弹出的举报面板：\n' +
-  '  5 个举报理由 + 选填补充说明（100 字）+ 提交\n' +
-  '- 举报理由按「标签：补充说明」的格式入库，和库里已有的种子数据同格式\n' +
-  '- 用 localStorage 记住已举报的帖子，避免同一条重复提交\n' +
-  '- 面板打开时锁住背景滚动，提交失败保留已选内容并给出错误提示\n' +
-  '- database.ts 的 reports 类型补上 status / handled_at / handled_by 三列'
+  '树洞：产品定位从「校园树洞」泛化为面向所有人的匿名倾诉平台\n\n' +
+  '- 全项目展示名与文案改为「树洞」，去掉校园限定\n' +
+  '- 演示内容扩充到 29 条，覆盖职场、亲密关系、家庭、独居、失眠、宠物、\n' +
+  '  旅行、自我怀疑、身体、友情、搬家、考证、生病、省钱、陌生人善意、\n' +
+  '  副业、雨天、父母老去等各类人群与处境\n' +
+  '- 演示内容抽成 front_end/tools/demo-content.mjs 一份数据源，\n' +
+  '  seed-demo.mjs 改为按内容幂等全量同步（删→写帖→挂评论→挂举报）\n' +
+  '- 新增一条「广告帖」并配套举报记录，用来演示\n' +
+  '  「用户举报 → 后台待处理 → 判定成立删除原帖」的完整链路\n' +
+  '- 域名说明文档与架构图补充说明：pages.dev 地址是 Cloudflare 自动分配的\n' +
+  '  部署地址（工程名沿用初版命名），产品展示名与内容已与校园无关'
 
 /** 需要上传的文件（相对仓库根） */
 const FILES = [
@@ -89,6 +90,8 @@ const FILES = [
   'front_end/src/pages/PostDetail.tsx',
   'front_end/src/types/database.ts',
   'front_end/tools/diagnose-report-panel.mjs',
+  'front_end/tools/demo-content.mjs',
+  'front_end/tools/seed-demo.mjs',
   'front_end/tools/screenshot.mjs',
   'front_end/tools/serve-dist.mjs',
   'front_end/tools/test-report-flow.mjs',
@@ -109,6 +112,7 @@ const FILES = [
   'tools/probe-cdp.mjs',
   'tools/push-to-github.mjs',
   'tools/read-github-token.mjs',
+  'tools/rename-brand.mjs',
   'tools/shot-html.mjs',
   'tools/verify-source-zip.mjs',
 ]

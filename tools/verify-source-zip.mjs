@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const zipPath = path.resolve(
-  process.argv[2] || path.join(__dirname, '..', '..', '校园树洞-源码包.zip'),
+  process.argv[2] || path.join(__dirname, '..', '..', '树洞-源码包.zip'),
 )
 
 const buf = await readFile(zipPath)

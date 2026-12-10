@@ -129,7 +129,7 @@ export default function Dashboard() {
         <div>
           <Title order={3}>数据看板</Title>
           <Text size="sm" c="dimmed">
-            校园树洞的运营概览
+            树洞的运营概览
           </Text>
         </div>
         <Group gap="sm" align="center">

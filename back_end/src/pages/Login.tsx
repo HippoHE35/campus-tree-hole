@@ -53,7 +53,7 @@ export default function Login() {
             <ThemeIcon size={52} radius="xl" variant="light" color="sage">
               <span style={{ fontSize: 26 }}>🌳</span>
             </ThemeIcon>
-            <Title order={3}>校园树洞 · 管理后台</Title>
+            <Title order={3}>树洞 · 管理后台</Title>
             <Text size="sm" c="dimmed">
               请输入管理员口令
             </Text>

@@ -105,7 +105,7 @@ async function collect(dirAbs, prefix) {
 
 async function main() {
   const outPath = path.resolve(
-    process.argv[2] || path.join(ROOT, '..', '校园树洞-源码包.zip'),
+    process.argv[2] || path.join(ROOT, '..', '树洞-源码包.zip'),
   )
 
   const files = []
