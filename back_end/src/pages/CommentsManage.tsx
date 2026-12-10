@@ -32,6 +32,8 @@ export default function CommentsManage() {
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  /** 本地记录最后一次成功拉到数据的时刻，用来显示「最后刷新」 */
+  const [loadedAt, setLoadedAt] = useState<number | null>(null)
 
   const [target, setTarget] = useState<AdminComment | null>(null)
   const [opened, { open, close }] = useDisclosure(false)
@@ -43,6 +45,7 @@ export default function CommentsManage() {
     try {
       const result = await api.comments(targetPage, PAGE_SIZE, kw)
       setData(result)
+      setLoadedAt(Date.now())
     } catch (err) {
       setError(err instanceof Error ? err.message : '加载失败')
     } finally {
@@ -79,6 +82,7 @@ export default function CommentsManage() {
           <Title order={3}>评论管理</Title>
           <Text size="sm" c="dimmed">
             共 {data?.total ?? 0} 条评论
+            {loadedAt ? ` · 最后刷新 ${new Date(loadedAt).toLocaleTimeString('zh-CN')}` : ''}
           </Text>
         </div>
 
@@ -102,6 +106,14 @@ export default function CommentsManage() {
             }}
           >
             搜索
+          </Button>
+          <Button
+            variant="default"
+            loading={loading}
+            onClick={() => void load(page, search)}
+            title="重新拉取最新数据"
+          >
+            刷新
           </Button>
         </Group>
       </Group>

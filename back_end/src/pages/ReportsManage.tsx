@@ -48,6 +48,8 @@ export default function ReportsManage() {
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  /** 本地记录最后一次成功拉到数据的时刻，用来显示「最后刷新」 */
+  const [loadedAt, setLoadedAt] = useState<number | null>(null)
 
   const [target, setTarget] = useState<AdminReport | null>(null)
   const [opened, { open, close }] = useDisclosure(false)
@@ -59,6 +61,7 @@ export default function ReportsManage() {
     try {
       const result = await api.reports(targetPage, PAGE_SIZE, filter, kw)
       setData(result)
+      setLoadedAt(Date.now())
     } catch (err) {
       setError(err instanceof Error ? err.message : '加载失败')
     } finally {
@@ -97,6 +100,7 @@ export default function ReportsManage() {
           <Title order={3}>举报处理</Title>
           <Text size="sm" c="dimmed">
             共 {data?.total ?? 0} 条举报记录
+            {loadedAt ? ` · 最后刷新 ${new Date(loadedAt).toLocaleTimeString('zh-CN')}` : ''}
           </Text>
         </div>
 
@@ -134,6 +138,14 @@ export default function ReportsManage() {
             }}
           >
             搜索
+          </Button>
+          <Button
+            variant="default"
+            loading={loading}
+            onClick={() => void load(page, search, status)}
+            title="重新拉取最新数据"
+          >
+            刷新
           </Button>
         </Group>
       </Group>

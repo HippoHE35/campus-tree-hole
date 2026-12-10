@@ -25,18 +25,14 @@ const OWNER = 'HippoHE35'
 const REPO = 'campus-tree-hole'
 const BRANCH = 'main'
 const MESSAGE =
-  '校园树洞：修复举报状态显示 + 补齐结课材料\n\n' +
-  '- 【修复】store.js 举报列表漏取 status / handled_at 两列，\n' +
-  '  导致「已处理 / 已驳回」的举报在后台列表里全部被兜底显示成「待处理」\n' +
-  '- 【修复】后台截图工具改成真实表单登录，不再注入 token（注入 token 会掩盖线上问题）\n' +
-  '- 【修复】后台接口地址缺失引导页原先指向 xxx.workers.dev（国内不可达），改为 xxx.pages.dev\n' +
-  '- 新增 back_end_api/tools/test-report-status.mjs：举报状态机端到端自检（14 项）\n' +
-  '- 新增 docs/数据库设计说明.md（表结构、ER、索引、RLS 策略、接口清单）\n' +
-  '- 新增 docs/作业要求逐条对照说明.txt（7 条内容要求 + 2 份文件要求逐条核对）\n' +
-  '- 新增 docs/diagram-architecture.html / diagram-flow.html（架构图与流程图源文件）\n' +
-  '- 全项目把过时的「Cloudflare Workers」表述改为 Pages Functions\n' +
-  '- 新增 tools/pack-dir.mjs 通用目录打包器（正斜杠条目名）\n' +
-  '- 打包脚本纳入 tools/ 目录（自检、验收、打包脚本随包交付）'
+  '校园树洞：后台数据看板加自动刷新 + 列表页加刷新入口\n\n' +
+  '- 数据看板原先只在组件挂载时取一次数，页面开着再也不更新，\n' +
+  '  右上角「更新于」显示的是接口生成快照的时刻，看着像数据卡住了\n' +
+  '- 现在：每 30 秒自动重新取数，页面切到后台暂停轮询、切回来立刻补一次，\n' +
+  '  右上角加「立即刷新」按钮，并显示「N 秒前刷新」\n' +
+  '- 自动刷新失败不清空看板，只在角落提示警告，避免误判成没数据\n' +
+  '- 树洞 / 评论 / 举报管理三个列表页加「刷新」按钮和「最后刷新」时间戳\n' +
+  '  （列表页不做自动轮询，避免表格每 30 秒闪一次加载态）'
 
 /** 需要上传的文件（相对仓库根） */
 const FILES = [
@@ -48,7 +44,12 @@ const FILES = [
   'back_end/src/components/RequireAuth.tsx',
   'back_end/src/hooks/useAuth.tsx',
   'back_end/src/lib/api.ts',
+  'back_end/src/lib/types.ts',
   'back_end/src/pages/Login.tsx',
+  'back_end/src/pages/Dashboard.tsx',
+  'back_end/src/pages/PostsManage.tsx',
+  'back_end/src/pages/CommentsManage.tsx',
+  'back_end/src/pages/ReportsManage.tsx',
   'back_end/tools/inspect-page.mjs',
   'back_end/tools/inspect.mjs',
   'back_end/tools/screenshot.mjs',
