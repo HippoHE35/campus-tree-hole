@@ -1,11 +1,31 @@
+# 依赖
 node_modules/
+
+# 构建产物
 dist/
-.env
-.env.local
-*.log
-.DS_Store
-.edge-profile/
-screenshots/
-_work/
+dist-pages/
+dist-worker/
 .wrangler/
 .wrangler-dryrun/
+
+# 锁文件（源码包与仓库保持一致，依赖版本用 package.json 里的范围即可）
+package-lock.json
+
+# 密钥（绝对不要提交）
+.env
+.env.local
+.dev.vars
+.dev.vars.*
+
+# 临时目录
+.edge-profile/
+.edge-probe/
+screenshots/
+_work/
+
+# 系统与编辑器
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

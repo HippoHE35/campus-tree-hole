@@ -11,7 +11,14 @@
  */
 import { bytesToB64url, b64urlToBytes, textToB64url, b64urlToText } from './base.js';
 
-const PBKDF2_ITERATIONS = 150000;
+/**
+ * PBKDF2 迭代次数
+ * ⚠️ 上限 100000：Cloudflare Workers / Pages Functions 的 WebCrypto 实现
+ *    明确规定「iteration counts above 100000 are not supported」，
+ *    超过会直接抛错（接口返回 500）。
+ *    Node 没有这个限制，但线上跑在 Workers 上，所以这里必须按 Workers 的上限来。
+ */
+const PBKDF2_ITERATIONS = 100000;
 const PBKDF2_KEY_LENGTH = 256; // bit
 const SALT_LENGTH = 16;
 

@@ -1,30 +1,31 @@
 {
-  // Cloudflare Workers 部署配置
-  // 文档：https://developers.cloudflare.com/workers/wrangler/configuration/
+  // Cloudflare Pages Functions 部署配置（接口层用）
+  // 文档：https://developers.cloudflare.com/pages/functions/
+  //
+  // 为什么不用 wrangler.jsonc：
+  //   wrangler.jsonc 是给 Workers 用的（main = src/worker.js），
+  //   Pages 需要 pages_build_output_dir，两者混在一个文件里 wrangler 会报错。
+  //
+  // 为什么接口层要部署成 Pages 而不是 Workers：
+  //   Workers 的默认域名是 xxx.workers.dev，而 workers.dev 在中国大陆
+  //   被 DNS 污染 + SNI 封禁，国内完全连不上（实测 TCP 443 直接超时）。
+  //   同属 Cloudflare 的 xxx.pages.dev 没有这个问题。
+
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "campus-treehole-api",
-  "main": "src/worker.js",
+  "name": "campus-tree-hole-api",
+  "pages_build_output_dir": "dist-pages",
   "compatibility_date": "2025-01-01",
-
-  // 开启 workers.dev 子域名，部署完就能拿到一个公开地址
-  "workers_dev": true,
-
-  // 控制台里能直接看到请求日志，排查问题很方便
-  "observability": {
-    "enabled": true
-  },
 
   // 普通环境变量（不敏感，可明文）
   "vars": {
     "SUPABASE_URL": "https://nhxgiyxxotcgrdpeiqrl.supabase.co",
     "PORT": "4100",
-    // 允许跨域来源。线上建议改成具体域名，例如：
-    // "ALLOWED_ORIGINS": "https://xxx.pages.dev,https://yyy.pages.dev"
+    // 允许跨域来源。线上也可以改成具体域名，逗号分隔
     "ALLOWED_ORIGINS": "*"
   }
 
-  // 敏感值不要写在这里，用 secret：
-  //   npx wrangler secret put SUPABASE_KEY
-  //   npx wrangler secret put JWT_SECRET
-  //   npx wrangler secret put ADMIN_PASSWORD_HASH
+  // 敏感值用 secret（不要写在这里）：
+  //   npx wrangler pages secret put SUPABASE_KEY          --project-name campus-tree-hole-api
+  //   npx wrangler pages secret put JWT_SECRET            --project-name campus-tree-hole-api
+  //   npx wrangler pages secret put ADMIN_PASSWORD_HASH   --project-name campus-tree-hole-api
 }

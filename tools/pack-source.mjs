@@ -22,8 +22,19 @@ const INCLUDE = ['front_end', 'back_end', 'back_end_api', 'deploy', 'docs']
 /** 单个文件要包含的顶层文件 */
 const INCLUDE_FILES = ['start.js', 'README.md', '.gitignore', 'README-提交说明.md']
 
-/** 要排除的目录名 */
-const EXCLUDE_DIRS = new Set(['node_modules', 'dist', 'screenshots', '.edge-profile', '_work', '.git'])
+/** 要排除的目录名（构建产物、缓存、临时目录都不能进源码包） */
+const EXCLUDE_DIRS = new Set([
+  'node_modules',
+  'dist',
+  'dist-pages',
+  'dist-worker',
+  'screenshots',
+  '.edge-profile',
+  '.edge-probe',
+  '.wrangler',
+  '_work',
+  '.git',
+])
 
 /** 要排除的文件名 */
 const EXCLUDE_FILES = new Set(['package-lock.json', '.DS_Store'])

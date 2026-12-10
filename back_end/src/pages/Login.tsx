@@ -17,7 +17,7 @@ import { useAuth } from '@/hooks/useAuth'
  * 管理员登录页
  */
 export default function Login() {
-  const { token } = useAuth()
+  const { login, token, loading, expired } = useAuth()
   const navigate = useNavigate()
 
   const [password, setPassword] = useState('')
@@ -28,7 +28,7 @@ export default function Login() {
     if (token) navigate('/', { replace: true })
   }, [token, navigate])
 
-  const handleSubmit = (event: FormEvent) => {
+  const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
 
     if (!password.trim()) {
@@ -37,13 +37,11 @@ export default function Login() {
     }
 
     setError(null)
-
-    // 💡 纯前端本地校验，根除 405 报错
-    if (password === 'admin123456') {
-      localStorage.setItem('admin_token', 'fake-token-for-demo')
+    try {
+      await login(password)
       navigate('/', { replace: true })
-    } else {
-      setError('密码错误，请重新输入！')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '登录失败，请重试')
     }
   }
 
@@ -72,13 +70,19 @@ export default function Login() {
                 autoFocus
               />
 
+              {expired ? (
+                <Alert color="orange" variant="light" title="登录状态已失效">
+                  上一次会话的凭证已过期（服务端密钥可能已更新），请重新登录。
+                </Alert>
+              ) : null}
+
               {error ? (
                 <Alert color="red" variant="light" title="登录失败">
                   {error}
                 </Alert>
               ) : null}
 
-              <Button type="submit" fullWidth size="md">
+              <Button type="submit" fullWidth size="md" loading={loading}>
                 登录后台
               </Button>
             </Stack>
@@ -86,6 +90,8 @@ export default function Login() {
 
           <Text size="xs" c="dimmed" ta="center">
             开发环境默认口令：admin123456
+            <br />
+            （线上请通过环境变量 ADMIN_PASSWORD_HASH 覆盖）
           </Text>
         </Stack>
       </Card>

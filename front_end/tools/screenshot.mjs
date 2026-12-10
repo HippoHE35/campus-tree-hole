@@ -9,10 +9,11 @@
 import { spawn } from 'node:child_process'
 import { mkdir, writeFile, rm } from 'node:fs/promises'
 import path from 'node:path'
+import { tmpdir } from 'node:os'
 
 const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'
 const PORT = 9333
-const USER_DATA_DIR = path.resolve(process.cwd(), '.edge-profile')
+const USER_DATA_DIR = path.join(tmpdir(), `campus-treehole-edge-${process.pid}`)
 
 /** 要截图的页面 */
 const PAGES = [
@@ -24,6 +25,22 @@ const PAGES = [
 
 /** 等待指定毫秒 */
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/**
+ * 等待页面正文渲染出来
+ * ------------------------------------------------------------------
+ * 判断依据：document.body.innerText 的长度超过一个阈值，
+ * 说明 React 已经把内容挂上去了（不只是空壳背景）。
+ */
+async function waitForContent(cdp, timeoutMs = 15000) {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    const len = await cdp.evaluate('document.body ? document.body.innerText.length : 0')
+    if (typeof len === 'number' && len > 40) return true
+    await sleep(300)
+  }
+  return false
+}
 
 /** 等待 DevTools 端口就绪 */
 async function waitForDevTools(retries = 40) {
@@ -136,7 +153,8 @@ async function main() {
       if (targetPath === '__POST_DETAIL__') {
         // 从首页点开第一张卡片拿详情页 URL
         await cdp.send('Page.navigate', { url: `${BASE_URL}/` })
-        await sleep(1500)
+        await sleep(1200)
+        await waitForContent(cdp, 15000)
         const href = await cdp.evaluate(
           `(() => { const a = document.querySelector('article a'); return a ? a.getAttribute('href') : null })()`,
         )
@@ -148,7 +166,13 @@ async function main() {
       }
 
       await cdp.send('Page.navigate', { url: `${BASE_URL}${targetPath}` })
-      await sleep(1800)
+      await sleep(1200)
+
+      // 等正文真正渲染出来再继续。
+      // 远程站点的数据要 2~3 秒才到，本地只要几百毫秒；
+      // 固定 sleep 在远程站点上会截到「只有背景色、内容还没渲染」的半成品。
+      const rendered = await waitForContent(cdp, 15000)
+      if (!rendered) console.log(`  ⚠️ ${item.name}：等待 15 秒内容仍未出现，按当前状态截图`)
 
       // 先整页滚一遍：触发懒加载图片与触底加载，再回到顶部
       await cdp.evaluate(`

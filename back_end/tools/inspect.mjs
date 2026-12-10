@@ -5,10 +5,11 @@
 import { spawn } from 'node:child_process'
 import { rm } from 'node:fs/promises'
 import path from 'node:path'
+import { tmpdir } from 'node:os'
 
 const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'
 const PORT = 9335
-const USER_DATA_DIR = path.resolve(process.cwd(), '.edge-profile')
+const USER_DATA_DIR = path.join(tmpdir(), `campus-treehole-edge-${process.pid}`)
 const BASE_URL = process.argv[2] || 'http://127.0.0.1:5100'
 const API_BASE = 'http://127.0.0.1:4100'
 

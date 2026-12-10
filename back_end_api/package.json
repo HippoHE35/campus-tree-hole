@@ -7,7 +7,16 @@
   "scripts": {
     "dev": "node --env-file-if-exists=.env src/server.js",
     "start": "node --env-file-if-exists=.env src/server.js",
-    "check": "node --env-file-if-exists=.env tools/smoke.mjs"
+    "check": "node --env-file-if-exists=.env tools/smoke.mjs",
+    "login": "wrangler login --device",
+    "deploy": "node tools/deploy-pages.mjs",
+    "deploy:worker": "wrangler deploy -c wrangler.worker.jsonc",
+    "secret": "node tools/set-pages-secrets.mjs",
+    "check:online": "node tools/check-online-api.mjs",
+    "hash": "node tools/gen-password-hash.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.171.1"
   },
   "engines": {
     "node": ">=20"

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>校园树洞 · 接口层</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #f5f8f6;
+        color: #2f3e37;
+        font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+      }
+      .card {
+        background: #fff;
+        border: 1px solid #e9efeb;
+        border-radius: 16px;
+        padding: 40px 48px;
+        max-width: 520px;
+        box-shadow: 0 8px 28px rgba(47, 62, 55, 0.06);
+      }
+      h1 { margin: 0 0 6px; font-size: 22px; }
+      p { margin: 6px 0; color: #687a70; font-size: 14px; line-height: 1.7; }
+      code {
+        background: #e9efeb;
+        border-radius: 4px;
+        padding: 1px 6px;
+        font-size: 13px;
+        color: #3e8168;
+      }
+      a { color: #3e8168; }
+      .ok { color: #3e8168; font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <h1>校园树洞 · 后端接口层</h1>
+      <p class="ok">服务运行中 ✓</p>
+      <p>本服务由 Cloudflare Pages Functions 承载，连接 Supabase 数据库。</p>
+      <p>健康检查：<code>/api/health</code></p>
+      <p>管理接口：<code>/api/admin/*</code>（需管理员口令换取 JWT）</p>
+      <p>前台：<a href="https://campus-tree-hole.pages.dev" target="_blank" rel="noreferrer">campus-tree-hole.pages.dev</a></p>
+      <p>后台：<a href="https://campus-tree-hole-admin.pages.dev" target="_blank" rel="noreferrer">campus-tree-hole-admin.pages.dev</a></p>
+    </div>
+  </body>
+</html>

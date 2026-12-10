@@ -1,6 +1,8 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AdminLayout } from '@/components/AdminLayout'
+import { ApiConfigError } from '@/components/ApiConfigError'
 import { RequireAuth } from '@/components/RequireAuth'
+import { isApiConfigured } from '@/lib/api'
 import CommentsManage from '@/pages/CommentsManage'
 import Dashboard from '@/pages/Dashboard'
 import Login from '@/pages/Login'
@@ -16,6 +18,14 @@ import ReportsManage from '@/pages/ReportsManage'
  *   /reports         举报处理
  */
 export default function App() {
+  const location = useLocation()
+
+  // 线上没配 VITE_API_BASE 时，除了登录页外全部换成引导页
+  // （登录页保留，好让用户看到接口返回的具体错误信息）
+  if (!isApiConfigured && location.pathname !== '/login') {
+    return <ApiConfigError />
+  }
+
   return (
     <Routes>
       <Route path="/login" element={<Login />} />

@@ -9,7 +9,7 @@
 |---|---|---|---|---|
 | 手机端前台 | `front_end/` | React 18 + TS + Vite + Tailwind 3 + RRv6 | 8100 | 树洞广场（瀑布流）、发帖、详情+评论 |
 | PC 端后台 | `back_end/` | React 18 + TS + Vite + **Mantine 7** + RRv6 | 5100 | 数据看板、树洞/评论管理、举报处理 |
-| 后端接口层 | `back_end_api/` | Node 零依赖（可部署到 Cloudflare Workers） | 4100 | 鉴权 + 数据聚合 + 统一响应 |
+| 后端接口层 | `back_end_api/` | Node 零依赖（可部署到 Cloudflare Pages Functions） | 4100 | 鉴权 + 数据聚合 + 统一响应 |
 
 ## 二、五分钟跑起来
 
@@ -73,7 +73,7 @@ RLS 现状：三张表对 `anon` / `authenticated` 全部放开（读 / 写 / �
 - 全部 `/api/admin/*` 强制校验 token，越权直接 401
 - 口令用 PBKDF2-SHA256 哈希，token 用 HS256 JWT
 - 统一响应格式：`{ data }` / `{ error: { code, message } }`
-- 零第三方依赖，同一份代码可部署到 Cloudflare Workers
+- 零第三方依赖，同一份代码可部署到 Cloudflare Pages Functions
 
 ## 五、目录结构
 

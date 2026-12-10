@@ -1,0 +1,95 @@
+校园树洞 —— 网站域名说明文档
+
+================================================================
+
+一、网站基本信息
+
+网站名称：校园树洞（匿名交流平台）
+项目说明：包含手机端前台、PC 端后台、后端接口层三部分。
+          前台为移动端网页，后台为管理端，接口层连接 Supabase 数据库。
+
+技术栈：React 18 + TypeScript + Vite + Tailwind CSS（前台）
+        React 18 + TypeScript + Vite + Mantine 7（后台）
+        Supabase（数据库 / API / 对象存储）
+        Cloudflare Pages（前端托管）+ Cloudflare Workers（后端接口）
+
+----------------------------------------------------------------
+
+二、网站访问地址
+
+1. 手机端前台（用户浏览、发帖、评论）
+   https://campus-tree-hole.pages.dev
+
+2. PC 端后台（管理员使用，默认口令 admin123456）
+   https://campus-tree-hole-admin.pages.dev
+
+3. 后端接口（Cloudflare Pages Functions）
+   https://campus-tree-hole-api.pages.dev
+
+   健康检查：https://campus-tree-hole-api.pages.dev/api/health
+
+   ▲ 接口层部署在 Cloudflare Pages Functions 而不是 Workers，
+     因为 Workers 的默认域名 xxx.workers.dev 在中国大陆被 DNS 污染
+     且 SNI 封禁，国内完全无法访问；pages.dev 则畅通无阻。
+
+----------------------------------------------------------------
+
+三、功能说明
+
+手机端前台：
+  · 树洞广场 —— 卡片式瀑布流展示全部树洞，按发布时间倒序，滚动到底自动加载
+  · 发布树洞 —— 文字（500 字以内）+ 可选配图上传
+  · 帖子详情 —— 查看完整内容与全部评论，可发表新评论
+
+PC 端后台：
+  · 管理员登录
+  · 数据看板 —— 树洞数、评论数、举报数、待处理举报数，以及近 7 天趋势图
+  · 树洞管理 —— 列表浏览、关键词搜索、分页、删除
+  · 评论管理 —— 列表浏览、搜索、分页、删除
+  · 举报处理 —— 按状态筛选、标记已处理 / 驳回、举报成立时删除原帖
+
+后端接口：
+  · 管理员口令换取 JWT，所有管理接口强制校验令牌
+  · 统一响应格式 { data } / { error: { code, message } }
+
+----------------------------------------------------------------
+
+四、数据库说明
+
+数据库服务：Supabase（https://supabase.co）
+项目地址：https://nhxgiyxxotcgrdpeiqrl.supabase.co
+
+数据表：
+  posts    —— 树洞帖子（id / content / image_url / created_at）
+  comments —— 评论（id / post_id / content / created_at）
+  reports  —— 举报（id / post_id / reason / created_at / status / handled_at）
+
+行级安全（RLS）：三张表均已开启 RLS 策略，权限由策略控制。
+图片存储：Supabase Storage 公开桶 images
+
+----------------------------------------------------------------
+
+五、部署方式
+
+前端（前台 / 后台）：Cloudflare Pages
+  · 由 GitHub 仓库自动构建部署，推送即更新
+  · 前台根目录 front_end，构建命令 npm run build，输出目录 dist
+  · 后台根目录 back_end，构建命令 npm run build，输出目录 dist
+  · 环境变量：前台 VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY
+             后台 VITE_API_BASE（指向 Workers 接口地址）
+
+后端接口：Cloudflare Pages Functions
+  · 项目名 campus-tree-hole-api，源码在 back_end_api
+  · 入口 functions/api/[[path].js，编译后作为 Pages 的 _worker.js 运行
+  · 密钥通过 Pages Secrets 管理，不进入代码仓库
+  · 之所以不用 Cloudflare Workers：xxx.workers.dev 在中国大陆
+    被 DNS 污染 + SNI 封禁，实测 TCP 443 直接超时，国内外都访问不了
+
+----------------------------------------------------------------
+
+六、说明
+
+以上地址均已实际打开验证，可以正常访问与操作。
+
+（文档格式：txt / pdf，不能使用 Word）
+================================================================

@@ -14,6 +14,11 @@ export default defineConfig({
     host: true,
     // 5100：8000/5000/4000 被「公司企业官网」作业占用，8100 是手机端前台
     port: 5100,
+    // 这些目录会被外部程序锁文件（无头浏览器、写日志等），
+    // 一旦被文件监听器盯上，Vite 会抛 EBUSY 直接崩掉整个 dev server
+    watch: {
+      ignored: ['**/.edge-profile/**', '**/.edge-probe/**', '**/screenshots/**'],
+    },
     proxy: {
       // 后台所有数据请求都走 back_end_api，避免浏览器直连 Supabase
       '/api': {

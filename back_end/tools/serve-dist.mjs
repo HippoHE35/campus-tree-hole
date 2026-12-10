@@ -13,6 +13,8 @@ import { fileURLToPath } from 'node:url'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const DIST = path.resolve(__dirname, '../dist')
 const PORT = Number(process.argv[2] || 5100)
+/** 监听地址：默认只监听本机；设 HOST=0.0.0.0 可用局域网 IP 在手机上访问 */
+const HOST = process.env.HOST || '127.0.0.1'
 const API_TARGET = process.argv[3] || 'http://127.0.0.1:4100'
 
 /** 常见 MIME 类型 */
@@ -97,6 +99,6 @@ const server = createServer(async (req, res) => {
   }
 })
 
-server.listen(PORT, '127.0.0.1', () => {
+server.listen(PORT, HOST, () => {
   console.log(`后台静态服务：http://127.0.0.1:${PORT}   接口代理：${API_TARGET}`)
 })

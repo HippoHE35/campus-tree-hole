@@ -1,120 +1,67 @@
-# 部署到 Cloudflare（待执行）
+# 部署到 Cloudflare
 
-> 当前阶段：**先本地跑通，不部署**。本文件是部署阶段的施工单，等你要交作业时再照着做。
-
-## 目标形态
-
-```
-Cloudflare Pages（前台）      → front_end/dist     → https://<name>.pages.dev
-Cloudflare Pages（后台）      → back_end/dist      → https://<name>.pages.dev
-Cloudflare Workers（接口层）  → back_end_api       → https://<name>.workers.dev
-```
-
-三个目录都部署完后，**后台的 `VITE_API_BASE` 指向 Workers 地址**。
+> 详细施工步骤请看 **[部署指南.md](部署指南.md)**（9 步保姆级版，含故障排查）。
+> 本文件只放一张总览图和「三件事分别在哪」的速查表。
 
 ---
 
-## 一、接口层 → Cloudflare Workers
+## 目标形态（已全部上线）
 
-### 1.1 准备 Worker 入口
-
-`back_end_api` 的 `src/handler.js` 导出的是 `createHandler(env)`，
-Cloudflare Workers 需要一个 `fetch` 入口，追加一个文件 `src/worker.js`：
-
-```js
-import { createHandler } from './handler.js'
-
-const handle = createHandler({})   // 配置从 Workers 的 vars / secrets 读取
-
-export default {
-  fetch: (request, env, ctx) => {
-    // 每次请求都重建 handler，确保能读到最新的 env
-    const handler = createHandler(env)
-    return handler(request)
-  },
-}
+```
+① 接口层    → Cloudflare Pages Functions → https://campus-tree-hole-api.pages.dev
+② 手机端前台 → Cloudflare Pages         → https://campus-tree-hole.pages.dev
+③ PC端后台  → Cloudflare Pages         → https://campus-tree-hole-admin.pages.dev
 ```
 
-### 1.2 wrangler 配置
+| 部件 | 源码目录 | 部署方式 | 环境变量 |
+|---|---|---|---|
+| 接口层 | `back_end_api` | Cloudflare Pages Functions | `SUPABASE_URL`、`SUPABASE_KEY`、`JWT_SECRET`、`ADMIN_PASSWORD_HASH` |
+| 手机端前台 | `front_end` | Cloudflare Pages（Root directory = `front_end`） | `VITE_SUPABASE_URL`、`VITE_SUPABASE_ANON_KEY`、`NODE_VERSION` |
+| PC端后台 | `back_end` | Cloudflare Pages（Root directory = `back_end`） | `VITE_API_BASE`、`NODE_VERSION` |
 
-新建 `wrangler.jsonc`：
-
-```jsonc
-{
-  "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "campus-treehole-api",
-  "main": "src/worker.js",
-  "compatibility_date": "2024-11-01",
-  "compatibility_flags": ["nodejs_compat"],
-  "vars": {
-    "SUPABASE_URL": "https://nhxgiyxxotcgrdpeiqrl.supabase.co",
-    "PORT": "4100",
-    "ALLOWED_ORIGINS": "*"
-  }
-}
-```
-
-### 1.3 密钥（不要写进代码）
-
-```bash
-npx wrangler secret put SUPABASE_KEY          # 生产环境建议用 service_role
-npx wrangler secret put ADMIN_PASSWORD_HASH   # 后台「修改口令」功能生成
-npx wrangler secret put JWT_SECRET            # 随机长字符串
-```
-
-### 1.4 部署
-
-```bash
-cd back_end_api
-npx wrangler login      # 浏览器授权，需本人操作
-npx wrangler deploy
-```
-
-部署完拿到 `https://campus-treehole-api.<你的子域>.workers.dev`，
-**先自己 curl 一下 `/api/health` 确认返回 200**。
+> 🔴 后台的 `VITE_API_BASE` 必须指向接口层地址（`https://campus-tree-hole-api.pages.dev`），末尾不带斜杠。
 
 ---
 
-## 二、前台 / 后台 → Cloudflare Pages
+## ⚠️ 为什么接口层用 Pages Functions 而不是 Workers
 
-### 2.1 前台
-
-| 项 | 值 |
-|---|---|
-| 构建命令 | `npm run build` |
-| 输出目录 | `dist` |
-| 根目录 | `front_end` |
-
-环境变量：`VITE_SUPABASE_URL`、`VITE_SUPABASE_ANON_KEY`
-
-### 2.2 后台
-
-| 项 | 值 |
-|---|---|
-| 构建命令 | `npm run build` |
-| 输出目录 | `dist` |
-| 根目录 | `back_end` |
-
-环境变量：`VITE_API_BASE` = Workers 的线上地址
-
-### 2.3 SPA 路由
-
-前台有 `/post/:id`、后台有 `/posts` 这类前端路由，
-Pages 需要把所有未匹配路径回退到 `index.html`，否则刷新 404。
-
-后台项目根目录新建 `_redirects`：
+Workers 的默认域名是 `xxx.workers.dev`，而这个域名在**中国大陆被 DNS 污染 + SNI 封禁**：
 
 ```
-/*  /index.html  200
+本地 DNS 把 xxx.workers.dev 解析到 74.86.228.110（垃圾 IP）
+改用 8.8.8.8 查到的真实 IP 直连 → TCP 443 直接超时
+```
+
+Worker 部署得再成功，国内也打不开。同属 Cloudflare 的 `xxx.pages.dev` 则完全畅通，
+所以接口层改用 Pages Functions，入口是 `back_end_api/functions/api/[[path]].js`
+（把 Worker 的 `export default { fetch }` 换成 Pages 的 `export async function onRequest(context)`，
+接口层业务代码一行没改）。
+
+---
+
+## 三条命令部署接口层
+
+```bat
+cd /d D:\大学\网页设计与制作\期末大作业\back_end_api
+npx wrangler login --device
+node tools/set-pages-secrets.mjs
+node tools/deploy-pages.mjs
+```
+
+配套的校验脚本：
+
+```bat
+node tools/check-online-api.mjs     :: 接口层自检（健康/登录/看板/列表/鉴权）
+node tools/check-closed-loop.mjs    :: 前后台闭环验收（前台发→后台删→前台没）
 ```
 
 ---
 
-## 三、验收清单
+## 提交作业前对照
 
-- [ ] `https://xxx.workers.dev/api/health` 返回 `{"data":{"ok":true,...}}`
-- [ ] 前台域名能打开，列表能加载出帖子
-- [ ] 后台域名能打开，能用口令登录
-- [ ] 后台能删掉一条帖子，且前台刷新后该帖消失
-- [ ] 前台发一条帖，后台「树洞管理」里能看到
-- [ ] 三项都通过后，再写域名说明文档
+- [ ] `https://campus-tree-hole.pages.dev` 能打开，帖子列表有内容
+- [ ] `https://campus-tree-hole-admin.pages.dev` 能打开，能用 `admin123456` 登录且看板有数据
+- [ ] `https://campus-tree-hole-api.pages.dev/api/health` 返回 `{"data":{"ok":true,...}}`
+- [ ] 域名说明文档是 **txt 或 pdf**（不是 Word），见 `docs/域名说明文档.txt`
+- [ ] 源码压缩包里 **front_end / back_end / back_end_api 三个目录都在**
+- [ ] 压缩包是 **zip / RAR**，不是裸文件夹

@@ -18,19 +18,19 @@
 二、网站访问地址
 
 1. 手机端前台（用户浏览、发帖、评论）
-   http://你的前台域名.pages.dev
+   https://campus-tree-hole.pages.dev
 
-   实际地址：______________________________
+   实际地址：https://campus-tree-hole.pages.dev
 
 2. PC 端后台（管理员使用，默认口令 admin123456）
-   http://你的后台域名.pages.dev
+   https://campus-tree-hole-admin.pages.dev
 
-   实际地址：______________________________
+   实际地址：https://campus-tree-hole-admin.pages.dev
 
-3. 后端接口
-   https://campus-treehole-api.你的子域.workers.dev
+3. 后端接口（Cloudflare Pages Functions）
+   https://campus-tree-hole-api.pages.dev
 
-   实际地址：______________________________
+   实际地址：https://campus-tree-hole-api.pages.dev
 
 ----------------------------------------------------------------
 

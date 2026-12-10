@@ -9,11 +9,12 @@
 import { spawn } from 'node:child_process'
 import { mkdir, writeFile, rm } from 'node:fs/promises'
 import path from 'node:path'
+import { tmpdir } from 'node:os'
 
 const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'
 // 用随机调试端口：上一轮的 Edge 进程可能还没退干净，抢占固定端口会连到旧实例
 const PORT = 9300 + Math.floor(Math.random() * 600)
-const USER_DATA_DIR = path.resolve(process.cwd(), '.edge-profile')
+const USER_DATA_DIR = path.join(tmpdir(), `campus-treehole-edge-${process.pid}`)
 const API_BASE = process.env.API_BASE || 'http://127.0.0.1:4100'
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin123456'
 

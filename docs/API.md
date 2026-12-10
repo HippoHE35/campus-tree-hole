@@ -64,7 +64,7 @@ token 由登录接口签发，有效期默认 7 天。
 { "oldPassword": "admin123456", "newPassword": "新口令至少6位" }
 
 // 响应（把返回值写进 ADMIN_PASSWORD_HASH 环境变量后重启）
-{ "data": { "passwordHash": "pbkdf2$150000$xxx$yyy", "hint": "..." } }
+{ "data": { "passwordHash": "pbkdf2$100000$xxx$yyy", "hint": "..." } }
 ```
 
 ### GET /api/admin/overview?days=7
