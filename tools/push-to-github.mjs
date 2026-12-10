@@ -25,14 +25,17 @@ const OWNER = 'HippoHE35'
 const REPO = 'campus-tree-hole'
 const BRANCH = 'main'
 const MESSAGE =
-  '校园树洞：补齐结课材料 + 修正文档与界面上的部署形态描述\n\n' +
+  '校园树洞：修复举报状态显示 + 补齐结课材料\n\n' +
+  '- 【修复】store.js 举报列表漏取 status / handled_at 两列，\n' +
+  '  导致「已处理 / 已驳回」的举报在后台列表里全部被兜底显示成「待处理」\n' +
+  '- 【修复】后台截图工具改成真实表单登录，不再注入 token（注入 token 会掩盖线上问题）\n' +
+  '- 【修复】后台接口地址缺失引导页原先指向 xxx.workers.dev（国内不可达），改为 xxx.pages.dev\n' +
+  '- 新增 back_end_api/tools/test-report-status.mjs：举报状态机端到端自检（14 项）\n' +
   '- 新增 docs/数据库设计说明.md（表结构、ER、索引、RLS 策略、接口清单）\n' +
-  '- 新增 docs/作业要求逐条对照说明.txt（结课作业 7 条内容要求 + 2 份文件要求逐条核对）\n' +
+  '- 新增 docs/作业要求逐条对照说明.txt（7 条内容要求 + 2 份文件要求逐条核对）\n' +
   '- 新增 docs/diagram-architecture.html / diagram-flow.html（架构图与流程图源文件）\n' +
-  '- 域名说明文档补上接口层部署形态与国际备用地址\n' +
   '- 全项目把过时的「Cloudflare Workers」表述改为 Pages Functions\n' +
-  '- 后台接口地址缺失引导页原先指向 xxx.workers.dev（国内不可达），改为 xxx.pages.dev\n' +
-  '- 提交说明与 API 文档同步更新\n' +
+  '- 新增 tools/pack-dir.mjs 通用目录打包器（正斜杠条目名）\n' +
   '- 打包脚本纳入 tools/ 目录（自检、验收、打包脚本随包交付）'
 
 /** 需要上传的文件（相对仓库根） */
@@ -58,6 +61,7 @@ const FILES = [
   'back_end_api/package.json',
   'back_end_api/pages-static/index.html',
   'back_end_api/src/auth.js',
+  'back_end_api/src/store.js',
   'back_end_api/tools/check-hash.mjs',
   'back_end_api/tools/check-online-api.mjs',
   'back_end_api/tools/deploy-pages.mjs',
@@ -65,6 +69,7 @@ const FILES = [
   'back_end_api/tools/gen-password-hash.mjs',
   'back_end_api/tools/keepalive-login.mjs',
   'back_end_api/tools/set-pages-secrets.mjs',
+  'back_end_api/tools/test-report-status.mjs',
   'back_end_api/wrangler.jsonc',
   'back_end_api/wrangler.worker.jsonc',
   'deploy/README.md',
@@ -86,6 +91,7 @@ const FILES = [
   'tools/find-in-bundle.mjs',
   'tools/github-api.mjs',
   'tools/list-remote-tree.mjs',
+  'tools/pack-dir.mjs',
   'tools/pack-source.mjs',
   'tools/pages-project-config.mjs',
   'tools/probe-cdp.mjs',

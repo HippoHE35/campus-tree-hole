@@ -304,7 +304,19 @@ export function createStore(config) {
    */
   async function listReports({ page = 1, size = 20, status = 'all', keyword = '' } = {}) {
     const from = (page - 1) * size
+
+    // ⚠️ select 里必须把 status / handled_at 取出来：
+    //    漏掉它们会让 row.status 恒为 undefined，被下面的 `|| 'open'` 兜底成「待处理」，
+    //    结果是已处理 / 已驳回的举报在后台列表里全部显示成待处理（服务端筛选对、显示错）。
     const base = {
+      select: 'id, post_id, reason, created_at, status, handled_at',
+      order: 'created_at.desc',
+      limit: size,
+      offset: from,
+    }
+
+    // 兼容老库：reports 表还没加 status / handled_at 列时的降级查询
+    const legacyBase = {
       select: 'id, post_id, reason, created_at',
       order: 'created_at.desc',
       limit: size,
@@ -318,7 +330,7 @@ export function createStore(config) {
 
     // 列不存在 → 去掉状态过滤重试，并把状态统一当作 open
     if (result.error && /column .* does not exist|42703/i.test(result.error.message)) {
-      query = { ...base }
+      query = { ...legacyBase }
       result = await db.select('reports', query)
       if (result.error) throw new Error(result.error.message)
 
