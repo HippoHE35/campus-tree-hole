@@ -41,7 +41,10 @@ const MESSAGE =
   '- 发帖改走 create_post 函数：一次事务写完帖子和归属，\n' +
   '  避免留下「帖子发出去了但没人认领、谁都删不掉」的孤儿帖\n' +
   '- 接口层：后台删帖 / 删评论 / 改举报状态带上特权通道请求头\n' +
-  '- 新增 front_end/tools/test-owner-setup.mjs：归属机制第一阶段验收脚本'
+  '- 新增 front_end/tools/test-owner-setup.mjs：归属机制第一阶段验收脚本\n' +
+  '- 新增 front_end/tools/test-delete-permission.mjs：归属机制第二阶段验收脚本\n' +
+  '- 发帖加降级兜底：数据库还没升级 create_post 函数时退回直接插表，\n' +
+  '  保证「先能发出去」这件最基本的事不受数据库升级进度影响'
 
 /**
  * **新增**文件清单（远端仓库里还没有的）
@@ -113,6 +116,7 @@ const FILES = [
   'front_end/tools/screenshot.mjs',
   'front_end/tools/serve-dist.mjs',
   'front_end/tools/test-owner-setup.mjs',
+  'front_end/tools/test-delete-permission.mjs',
   'front_end/tools/test-report-flow.mjs',
   'front_end/vite.config.ts',
   'README-提交说明.md',

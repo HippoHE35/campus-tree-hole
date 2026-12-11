@@ -2,10 +2,24 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ImageUploader } from '@/components/ImageUploader'
 import { PageHeader } from '@/components/PageHeader'
+import { OWNER_ID } from '@/lib/owner'
 import { supabase } from '@/lib/supabaseClient'
 
 /** 正文最大字数 */
 const MAX_CONTENT = 500
+
+/**
+ * 判断错误是不是「PostgREST 里没有这个函数」
+ * ------------------------------------------------------------------
+ * PostgREST 对不存在的函数会返回：
+ *   Could not find the function public.create_post(...)
+ *   或 PGRST202
+ * 只有这一种才允许降级到「直接插表」，其他错误都当作真故障抛出去。
+ */
+function isFunctionMissing(message?: string | null): boolean {
+  if (!message) return false
+  return /could not find the function|PGRST202|does not exist/i.test(message)
+}
 
 /**
  * 发帖页
@@ -37,21 +51,48 @@ export default function CreatePost() {
     setError(null)
 
     try {
-      // 走 create_post 函数，而不是直接 insert posts 表。
+      // 优先走 create_post 函数：一次事务写完帖子 + 归属，
+      // 避免留下「帖子发出去了但没人认领、谁都删不掉」的孤儿帖。
       //
-      // 因为「谁发的」要记在 post_owners 表里，两条 insert 必须在同一个事务里，
-      // 否则中间失败就会留下「帖子发出去了但没人认领」的孤儿帖 —— 谁都删不掉。
-      // 函数内部还会校验请求头里的身份串，不信任调用方传的参数。
-      const { data: postId, error: insertError } = await supabase.rpc('create_post', {
+      // 函数内部校验请求头里的身份串，不信任调用方传的参数。
+      const { data: postId, error: rpcError } = await supabase.rpc('create_post', {
         p_content: text,
         p_image_url: imageUrl,
       })
 
-      if (insertError) throw new Error(insertError.message)
-      if (!postId) throw new Error('发布失败，请重试')
+      if (!rpcError && postId) {
+        // 发布成功 → 跳到新帖子的详情页
+        navigate(`/post/${postId}`, { replace: true })
+        return
+      }
 
-      // 发布成功 → 跳到新帖子的详情页
-      navigate(`/post/${postId}`, { replace: true })
+      // 降级：数据库还没升级 create_post 函数时（函数不存在），
+      // 直接插 posts 表，先保证「能发出去」这件最基本的事。
+      //
+      // 只在「函数不存在」这一种明确的错误上降级 ——
+      // 其它错误（网络、权限、内容校验）直接抛出去，
+      // 免得把真实故障伪装成成功。
+      if (!isFunctionMissing(rpcError?.message)) {
+        throw new Error(rpcError?.message || '发布失败，请重试')
+      }
+
+      const { data: row, error: insertError } = await supabase
+        .from('posts')
+        .insert({ content: text, image_url: imageUrl })
+        .select('id')
+        .single()
+
+      if (insertError) throw new Error(insertError.message)
+      if (!row) throw new Error('发布失败，请重试')
+
+      // 归属表如果已经建好了就顺手补一条（还没建好就忽略这个错误）。
+      // 少了这条记录，这篇帖子暂时没人能删，等数据库升级后新发的就有归属了。
+      await supabase
+        .from('post_owners')
+        .insert({ post_id: row.id, owner_id: OWNER_ID })
+        .then(undefined, () => undefined)
+
+      navigate(`/post/${row.id}`, { replace: true })
     } catch (err) {
       setError(err instanceof Error ? err.message : '发布失败，请重试')
     } finally {
