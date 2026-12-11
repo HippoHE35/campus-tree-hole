@@ -125,6 +125,12 @@ reports  (id uuid PK, post_id uuid FK→posts, reason text, created_at timestamp
   · 理由按「标签：补充说明」入库，与后台列表和种子数据同格式
   · 用 localStorage 记住已举报的帖子，避免同一条重复提交
   · 面板用 React portal 挂到 body，避开祖先 transform 对 fixed 定位的干扰
+- **删除自己的树洞**：正文右上角「⋯」→ 编辑 / 删除（详情页底部也有删除入口）
+  · 归属单独存 `post_owners` 表，`posts` 的读取是公开的，归属放那儿等于公开「谁发的」
+  · 身份串由浏览器本地生成（`crypto.getRandomValues`），每次请求带 `x-owner-id` 头
+  · 数据库比对一致才放行删除，换个身份串就删不掉别人的帖子
+  · 帖子、评论、举报、归属记录由外键 `on delete cascade` 一次清干净
+- **我的树洞**：集中列出这台设备上发过的所有帖子，可逐条删除
 
 **PC 端后台**
 - 管理员登录：口令换取服务端签发的 JWT，token 存 localStorage
