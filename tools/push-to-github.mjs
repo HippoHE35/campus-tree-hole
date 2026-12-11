@@ -58,7 +58,12 @@ const MESSAGE =
   '  · 默认筛选从「全部」改成「待处理」，处理过的默认不占地方\n' +
   '  · 处理完立刻从列表移除（乐观更新 + 静默刷新），不再闪一下 loading\n' +
   '  · 新增「清除已处理」按钮，一键清掉已处理 / 已驳回的举报记录\n' +
-  '- 接口层新增 POST /api/admin/reports/clear-processed 供后台调用'
+  '- 接口层新增 POST /api/admin/reports/clear-processed 供后台调用\n' +
+  '- 新增 back_end/tools/test-reports-flow.mjs：举报处理行为验收（15 项），\n' +
+  '  走真实登录 → 默认筛选 → 处理 → 消失 → 归档 → 清除的完整路径\n' +
+  '  · 口令用 Input.insertText 一次插入：逐字符 dispatchKeyEvent 在某些\n' +
+  '    Chrome 版本里会触发两次 input，11 位口令会变成 22 位\n' +
+  '  · 断言与操作走同一个接口层（默认本机 4101），避免外网抖动造成误判'
 
 /**
  * **新增**文件清单（远端仓库里还没有的）
@@ -88,6 +93,7 @@ const FILES = [
   'back_end/tools/test-auto-refresh.mjs',
   'back_end/tools/test-login-error.mjs',
   'back_end/tools/test-real-login.mjs',
+  'back_end/tools/test-reports-flow.mjs',
   'back_end/tools/test-session-expired.mjs',
   'back_end/vite.config.ts',
   'back_end_api/functions/api/[[path]].js',
