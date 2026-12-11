@@ -48,7 +48,12 @@ const MESSAGE =
   '- 按反馈把编辑 / 删除入口挪到正文右上角的「⋯」菜单里（举报旁边也保留删除）\n' +
   '- 归属判断加本机记录兜底：数据库的归属表还没建时，用 localStorage 里的\n' +
   '  发帖记录判断「这条是不是我发的」，不让升级进度挡住功能\n' +
-  '- 「我的树洞」页修掉英文报错，表不存在时自动退回本机记录'
+  '- 「我的树洞」页修掉英文报错，表不存在时自动退回本机记录\n' +
+  '- 新增 front_end/tools/test-delete-flow.mjs：删除功能端到端验收（17 项），\n' +
+  '  走真实发帖 → ⋯ 菜单 → 编辑 → 删除的完整路径\n' +
+  '- 新增 front_end/tools/diagnose-page.mjs：打开任意页面看渲染结果与 console 报错\n' +
+  '- 验收脚本加连接预热与 readyState 等待：国内访问 pages.dev 首次建连要 5~7 秒，\n' +
+  '  bundle 没下完时 body 是空的，断言会整片误判成失败'
 
 /**
  * **新增**文件清单（远端仓库里还没有的）
@@ -116,10 +121,12 @@ const FILES = [
   'front_end/src/pages/PostDetail.tsx',
   'front_end/src/types/database.ts',
   'front_end/tools/diagnose-report-panel.mjs',
+  'front_end/tools/diagnose-page.mjs',
   'front_end/tools/demo-content.mjs',
   'front_end/tools/seed-demo.mjs',
   'front_end/tools/screenshot.mjs',
   'front_end/tools/serve-dist.mjs',
+  'front_end/tools/test-delete-flow.mjs',
   'front_end/tools/test-owner-setup.mjs',
   'front_end/tools/test-delete-permission.mjs',
   'front_end/tools/test-report-flow.mjs',
