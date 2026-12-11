@@ -110,21 +110,26 @@ export class SupabaseRest {
   }
 
   /** 按条件更新 */
-  update(table, query, patch) {
+  update(table, query, patch, headers = {}) {
     return this.request(table, {
       method: 'PATCH',
       query,
       body: patch,
-      headers: { Prefer: 'return=representation' },
+      headers: { Prefer: 'return=representation', ...headers },
     })
   }
 
-  /** 按条件删除 */
-  delete(table, query) {
+  /**
+   * 按条件删除
+   * @param {string} table 表名
+   * @param {Record<string,string>} query 查询条件
+   * @param {Record<string,string>} [headers] 额外请求头
+   */
+  delete(table, query, headers = {}) {
     return this.request(table, {
       method: 'DELETE',
       query,
-      headers: { Prefer: 'return=representation' },
+      headers: { Prefer: 'return=representation', ...headers },
     })
   }
 }

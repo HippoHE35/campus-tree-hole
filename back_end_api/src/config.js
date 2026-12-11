@@ -46,6 +46,16 @@ export function readConfig(env = {}) {
     mode,
     supabaseUrl,
     serviceKey,
+    /**
+     * 后台删帖 / 删评论 / 改举报状态用的特权密钥。
+     *
+     * 为什么需要它：数据库的 RLS 策略已经收紧成
+     *   「只有自己发的帖子本人能删，后台另有一条特权通道」。
+     * 这条通道靠请求头 x-owner-id 的 sha256 哈希比对来认，
+     * 所以明文密钥必须由服务端持有 —— 放在 Cloudflare Pages Secrets 里，
+     * 代码仓库里只有哈希（单向函数，泄露了也推不出明文）。
+     */
+    adminDeleteKey: String(e.ADMIN_DELETE_KEY || '').trim(),
     /** JWT 签名密钥 */
     jwtSecret: String(e.JWT_SECRET || DEV_JWT_SECRET),
     /** token 有效期（秒），默认 7 天 */

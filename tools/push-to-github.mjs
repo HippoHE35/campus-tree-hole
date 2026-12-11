@@ -25,23 +25,23 @@ const OWNER = 'HippoHE35'
 const REPO = 'campus-tree-hole'
 const BRANCH = 'main'
 const MESSAGE =
-  '树洞：修正举报状态回退时的处理时间残留，补齐回归脚本\n\n' +
-  '- store.js：状态退回「待处理」时清空 handled_at / handled_by。\n' +
-  '  以前从「已处理」退回「待处理」时旧的处理时间会留在库里，\n' +
-  '  导致一条 status=open 的举报却带着处理时间，语义自相矛盾\n' +
-  '- store.js：PATCH 响应的 handledAt 改为「status=open 时直接返回 null」，\n' +
-  '  不再用 `row.handled_at || handledAt || null` 兜底 —— 库里的合法 null\n' +
-  '  会被 || 当成「没取到值」，回退成请求里传进来的时间戳\n' +
-  '- 新增 back_end_api/tools/test-clear-handled-at.mjs：状态回退的回归脚本，\n' +
-  '  finally 还原数据，不留痕迹\n' +
-  '- 新增 tools/final-check.mjs：交付前总核验（站点可访问 / bundle 无「校园」残留 /\n' +
-  '  线上数据量与文档一致 / 仓库无密钥）\n' +
-  '- 新增 tools/diff-remote.mjs：推送前比对远端仓库与本地工作区的差异，\n' +
-  '  避免推上去一个内容完全相同的空 commit\n' +
-  '- 删除 back_end_api/tools/seed-reports.mjs：旧版脚本会清空全部举报再挂到最新 3 条\n' +
-  '  帖子上，与 seed-demo.mjs 互相覆盖，已由 seed-demo.mjs 统一负责\n' +
-  '- README.md、front_end/README.md、deploy/部署指南.md：演示数据数量更新为\n' +
-  '  29 帖 / 22 评论 / 4 举报'
+  '树洞：前台删除自己的树洞 + 收紧数据库写权限\n\n' +
+  '- 前台新增「删除自己的树洞」：详情页删除按钮 + 「我的树洞」页集中管理\n' +
+  '  - 身份靠本机随机身份串（localStorage）+ 请求头 x-owner-id 识别\n' +
+  '  - 归属单独存 post_owners 表：posts 的读取是公开的，归属放那儿等于\n' +
+  '    把「谁发的」公开了，谁都能抄走去删别人的帖\n' +
+  '  - 删帖时帖子、评论、举报、归属记录由外键 on delete cascade 一起清掉\n' +
+  '- 数据库权限收紧（需在 Supabase SQL Editor 执行，脚本已随源码提供）\n' +
+  '  - 之前 posts / comments / reports 的 RLS 全是 using (true)，\n' +
+  '    任何拿到前台 bundle 里明文 publishable 密钥的人都能改删任何数据\n' +
+  '  - 现在：帖子只有本人能改删，后台另有一条特权通道；\n' +
+  '    评论与举报的改删只留给后台；读取和新增仍然公开\n' +
+  '  - 后台特权通道用 ADMIN_DELETE_KEY 的 sha256 哈希比对，\n' +
+  '    明文只放 Cloudflare Pages Secrets，仓库里只有单向哈希\n' +
+  '- 发帖改走 create_post 函数：一次事务写完帖子和归属，\n' +
+  '  避免留下「帖子发出去了但没人认领、谁都删不掉」的孤儿帖\n' +
+  '- 接口层：后台删帖 / 删评论 / 改举报状态带上特权通道请求头\n' +
+  '- 新增 front_end/tools/test-owner-setup.mjs：归属机制第一阶段验收脚本'
 
 /**
  * **新增**文件清单（远端仓库里还没有的）
@@ -78,6 +78,8 @@ const FILES = [
   'back_end_api/pages-static/index.html',
   'back_end_api/src/auth.js',
   'back_end_api/src/store.js',
+  'back_end_api/supabase/03_post_owner_setup.sql',
+  'back_end_api/supabase/04_post_owner_enforce.sql',
   'back_end_api/tools/check-hash.mjs',
   'back_end_api/tools/check-online-api.mjs',
   'back_end_api/tools/deploy-pages.mjs',
@@ -99,6 +101,10 @@ const FILES = [
   'docs/作业要求逐条对照说明.txt',
   'docs/数据库设计说明.md',
   'front_end/src/components/ReportButton.tsx',
+  'front_end/src/components/DeletePostButton.tsx',
+  'front_end/src/hooks/usePostOwnership.ts',
+  'front_end/src/lib/owner.ts',
+  'front_end/src/pages/MyPosts.tsx',
   'front_end/src/pages/PostDetail.tsx',
   'front_end/src/types/database.ts',
   'front_end/tools/diagnose-report-panel.mjs',
@@ -106,6 +112,7 @@ const FILES = [
   'front_end/tools/seed-demo.mjs',
   'front_end/tools/screenshot.mjs',
   'front_end/tools/serve-dist.mjs',
+  'front_end/tools/test-owner-setup.mjs',
   'front_end/tools/test-report-flow.mjs',
   'front_end/vite.config.ts',
   'README-提交说明.md',

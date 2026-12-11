@@ -1,4 +1,5 @@
 import { useCallback } from 'react'
+import { Link } from 'react-router-dom'
 import { FloatingActionButton } from '@/components/FloatingActionButton'
 import { PostCard } from '@/components/PostCard'
 import { EmptyState, ErrorState, SkeletonGrid } from '@/components/States'
@@ -30,27 +31,37 @@ export default function Home() {
             <p className="mt-0.5 text-[11px] text-ink-faint">说出心事，有人安静地接着</p>
           </div>
 
-          <button
-            type="button"
-            onClick={refresh}
-            aria-label="刷新"
-            className="flex h-9 w-9 items-center justify-center rounded-full text-ink-faint transition active:bg-black/[0.05] active:text-sage-deep"
-          >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
+          <div className="flex items-center gap-1">
+            {/* 「我的树洞」：这台设备发过的帖子，可以在这里删掉 */}
+            <Link
+              to="/my"
+              className="rounded-full px-3 py-1.5 text-[12px] text-ink-faint transition active:bg-black/[0.05] active:text-sage-deep"
             >
-              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-              <path d="M21 3v6h-6" />
-            </svg>
-          </button>
+              我的树洞
+            </Link>
+
+            <button
+              type="button"
+              onClick={refresh}
+              aria-label="刷新"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-ink-faint transition active:bg-black/[0.05] active:text-sage-deep"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                <path d="M21 3v6h-6" />
+              </svg>
+            </button>
+          </div>
         </div>
       </header>
 

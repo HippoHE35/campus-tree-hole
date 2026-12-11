@@ -105,9 +105,61 @@ export interface Database {
           },
         ]
       }
+      /**
+       * 帖子归属表
+       * ------------------------------------------------------------------
+       * 记录「哪条帖子是谁发的」，用于「只能删自己发的帖子」这个权限判定。
+       *
+       * 为什么不把 owner_id 放在 posts 表里：
+       *   posts 的读取是公开的（树洞本来就是公开广场），
+       *   归属信息放在那儿等于把「谁发的」直接公开，
+       *   任何人都能抄走这个值去构造请求删别人的帖子。
+       *   单独一张表并只允许本人读取，就把这个值藏起来了。
+       *
+       * RLS：只有本人能读到自己那条记录
+       */
+      post_owners: {
+        Row: {
+          post_id: string
+          owner_id: string
+        }
+        Insert: {
+          post_id: string
+          owner_id: string
+        }
+        Update: {
+          post_id?: string
+          owner_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'post_owners_post_id_fkey'
+            columns: ['post_id']
+            isOneToOne: true
+            referencedRelation: 'posts'
+            referencedColumns: ['id']
+          },
+        ]
+      }
     }
     Views: { [_ in never]: never }
-    Functions: { [_ in never]: never }
+    Functions: {
+      /**
+       * 发帖：一次请求同时写 posts 和 post_owners
+       * ------------------------------------------------------------------
+       * 拆成两次请求的话，中间失败会留下「帖子发出去了但没人认领」的孤儿帖，
+       * 谁都删不掉。函数里两条 insert 在同一个事务里，要么都成要么都回滚。
+       *
+       * 身份从请求头 x-owner-id 取（函数内部校验，不信任调用方传参）。
+       */
+      create_post: {
+        Args: {
+          p_content: string
+          p_image_url?: string | null
+        }
+        Returns: string
+      }
+    }
     Enums: { [_ in never]: never }
     CompositeTypes: { [_ in never]: never }
   }

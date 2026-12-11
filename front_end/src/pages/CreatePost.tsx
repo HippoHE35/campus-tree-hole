@@ -37,17 +37,21 @@ export default function CreatePost() {
     setError(null)
 
     try {
-      const { data, error: insertError } = await supabase
-        .from('posts')
-        .insert({ content: text, image_url: imageUrl })
-        .select('id')
-        .single()
+      // 走 create_post 函数，而不是直接 insert posts 表。
+      //
+      // 因为「谁发的」要记在 post_owners 表里，两条 insert 必须在同一个事务里，
+      // 否则中间失败就会留下「帖子发出去了但没人认领」的孤儿帖 —— 谁都删不掉。
+      // 函数内部还会校验请求头里的身份串，不信任调用方传的参数。
+      const { data: postId, error: insertError } = await supabase.rpc('create_post', {
+        p_content: text,
+        p_image_url: imageUrl,
+      })
 
       if (insertError) throw new Error(insertError.message)
-      if (!data) throw new Error('发布失败，请重试')
+      if (!postId) throw new Error('发布失败，请重试')
 
       // 发布成功 → 跳到新帖子的详情页
-      navigate(`/post/${data.id}`, { replace: true })
+      navigate(`/post/${postId}`, { replace: true })
     } catch (err) {
       setError(err instanceof Error ? err.message : '发布失败，请重试')
     } finally {

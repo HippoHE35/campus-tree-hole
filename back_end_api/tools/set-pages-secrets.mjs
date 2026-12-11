@@ -45,6 +45,22 @@ const SECRETS = {
     'pbkdf2$100000$nzApMlmTF-nFMp8aWCxXmg$GuY4Xa9qUPjdBiJ_9FJwdserWutU3UUaqIkVk8vorAE',
 }
 
+/**
+ * 后台特权通道密钥
+ * ------------------------------------------------------------------
+ * 这个值**不能**像上面几个一样写死兜底 —— 写死就等于进了代码仓库。
+ * 只从 .env / .dev.vars 读，读不到就跳过并提示。
+ */
+if (env.ADMIN_DELETE_KEY) {
+  SECRETS.ADMIN_DELETE_KEY = env.ADMIN_DELETE_KEY
+} else {
+  console.warn(
+    '⚠️  .env 里没有 ADMIN_DELETE_KEY，跳过该密钥。\n' +
+      '    后台的「删除帖子 / 删除评论 / 标记举报已处理」会因权限不足失败，\n' +
+      '    请在 back_end_api/.env 里补一行 ADMIN_DELETE_KEY=<64位随机十六进制>。',
+  )
+}
+
 function putSecret(name, value) {
   return new Promise((resolve) => {
     const p = spawn(

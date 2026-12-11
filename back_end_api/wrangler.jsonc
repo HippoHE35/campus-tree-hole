@@ -28,4 +28,8 @@
   //   npx wrangler pages secret put SUPABASE_KEY          --project-name campus-tree-hole-api
   //   npx wrangler pages secret put JWT_SECRET            --project-name campus-tree-hole-api
   //   npx wrangler pages secret put ADMIN_PASSWORD_HASH   --project-name campus-tree-hole-api
+  //   npx wrangler pages secret put ADMIN_DELETE_KEY      --project-name campus-tree-hole-api
+  //
+  // ADMIN_DELETE_KEY 是后台删帖 / 删评论 / 改举报状态的特权通道密钥：
+  // 数据库的 RLS 策略比对的是它的 sha256 哈希，明文只存在这里，不进仓库。
 }

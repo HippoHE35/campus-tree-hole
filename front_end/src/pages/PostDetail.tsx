@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { CommentComposer } from '@/components/CommentComposer'
 import { CommentItem } from '@/components/CommentItem'
+import { DeletePostButton } from '@/components/DeletePostButton'
 import { PageHeader } from '@/components/PageHeader'
 import { ReportButton } from '@/components/ReportButton'
 import { ErrorState } from '@/components/States'
 import { useComments } from '@/hooks/useComments'
+import { usePostOwnership } from '@/hooks/usePostOwnership'
 import { supabase } from '@/lib/supabaseClient'
 import type { Post } from '@/types'
 import { toPost } from '@/utils/mappers'
@@ -18,6 +20,7 @@ import { formatFullTime } from '@/utils/time'
  */
 export default function PostDetail() {
   const { id } = useParams<{ id: string }>()
+  const navigate = useNavigate()
 
   const [post, setPost] = useState<Post | null>(null)
   const [loading, setLoading] = useState(true)
@@ -25,6 +28,9 @@ export default function PostDetail() {
   const [sendError, setSendError] = useState<string | null>(null)
 
   const { comments, loading: commentsLoading, reload } = useComments(id)
+
+  /** 这条帖子是不是本机发的（决定要不要显示删除入口） */
+  const isMine = usePostOwnership(id)
 
   /** 加载帖子详情 */
   const loadPost = useCallback(async () => {
@@ -126,7 +132,16 @@ export default function PostDetail() {
             <p className="text-[11px] text-ink-faint">
               {formatFullTime(post.createdAt)} · 匿名
             </p>
-            <ReportButton postId={post.id} />
+            <div className="flex items-center gap-3">
+              {/* 删除入口只在自己发的帖子上出现 */}
+              {isMine ? (
+                <DeletePostButton
+                  postId={post.id}
+                  onDeleted={() => navigate('/', { replace: true })}
+                />
+              ) : null}
+              <ReportButton postId={post.id} />
+            </div>
           </div>
         </article>
 

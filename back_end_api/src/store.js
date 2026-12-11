@@ -21,7 +21,7 @@ export function likeFilter(keyword) {
 
 /**
  * 创建 store
- * @param {{ supabaseUrl: string, supabaseKey: string }} config
+ * @param {{ supabaseUrl: string, supabaseKey: string, adminDeleteKey?: string }} config
  */
 export function createStore(config) {
   if (!config.supabaseUrl) {
@@ -32,6 +32,24 @@ export function createStore(config) {
   }
 
   const db = new SupabaseRest(config.supabaseUrl, config.supabaseKey)
+
+  /**
+   * 后台特权通道的请求头
+   * ------------------------------------------------------------------
+   * 数据库的 RLS 策略已经收紧成「只有本人能删自己的帖子」，
+   * 后台要删违规帖 / 删评论 / 改举报状态，就得有另一条路。
+   *
+   * 这里把 ADMIN_DELETE_KEY 明文放进 x-owner-id 请求头，
+   * 数据库那边比对的是它的 sha256 哈希：
+   *   - 明文只存在于 Cloudflare Pages Secrets，浏览器和代码仓库里都没有
+   *   - 库里存的哈希是单向的，就算策略被读出来也推不出明文
+   *
+   * 没配置 ADMIN_DELETE_KEY 时返回空对象 —— 对应的写操作会因权限不足失败，
+   * 这是刻意的：宁可明确报错，也不要悄悄用一个宽松身份去写库。
+   */
+  const adminHeaders = config.adminDeleteKey
+    ? { 'x-owner-id': config.adminDeleteKey }
+    : {}
 
   /* --------------------------------- 计数 --------------------------------- */
 
@@ -202,7 +220,7 @@ export function createStore(config) {
 
   /** 删除树洞（comments / reports 由外键 on delete cascade 连带删除） */
   async function deletePost(id) {
-    const result = await db.delete('posts', { id: `eq.${id}` })
+    const result = await db.delete('posts', { id: `eq.${id}` }, adminHeaders)
     if (result.error) return { ok: false, message: result.error.message }
     const removed = Array.isArray(result.data) ? result.data.length : 0
     return { ok: removed > 0 }
@@ -287,7 +305,7 @@ export function createStore(config) {
 
   /** 删除评论 */
   async function deleteComment(id) {
-    const result = await db.delete('comments', { id: `eq.${id}` })
+    const result = await db.delete('comments', { id: `eq.${id}` }, adminHeaders)
     if (result.error) return { ok: false, message: result.error.message }
     const removed = Array.isArray(result.data) ? result.data.length : 0
     return { ok: removed > 0 }
@@ -418,7 +436,7 @@ export function createStore(config) {
       patch.handled_by = null
     }
 
-    const updated = await db.update('reports', { id: `eq.${id}` }, patch)
+    const updated = await db.update('reports', { id: `eq.${id}` }, patch, adminHeaders)
     if (updated.error) {
       return {
         ok: false,
@@ -431,7 +449,7 @@ export function createStore(config) {
 
     // 审核不通过 / 举报成立 → 删除原帖
     if (removePost && postId) {
-      await db.delete('posts', { id: `eq.${postId}` })
+      await db.delete('posts', { id: `eq.${postId}` }, adminHeaders)
     }
 
     const row = (updated.data && updated.data[0]) || { ...current.data, ...patch }

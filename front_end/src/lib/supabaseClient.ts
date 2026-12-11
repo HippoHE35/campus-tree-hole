@@ -10,6 +10,7 @@
  */
 import { createClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database'
+import { OWNER_HEADER, OWNER_ID } from './owner'
 
 /** 项目地址 */
 export const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL ?? '').trim()
@@ -30,6 +31,10 @@ export const configErrorMessage =
 /**
  * 全局唯一的 Supabase 实例
  * 占位符是为了让模块在未配置时也能正常导入，不会产生运行时异常
+ *
+ * 请求头里带了本机身份串 x-owner-id：
+ *   数据库的 RLS 策略靠它判断「这条帖子是不是你发的」，
+ *   自己发的帖子才能删能改，别人发的动不了。
  */
 export const supabase = createClient<Database>(
   SUPABASE_URL || 'https://placeholder.supabase.co',
@@ -41,7 +46,10 @@ export const supabase = createClient<Database>(
       detectSessionInUrl: false,
     },
     global: {
-      headers: { 'x-application-name': 'campus-treehole' },
+      headers: {
+        'x-application-name': 'campus-treehole',
+        [OWNER_HEADER]: OWNER_ID,
+      },
     },
   },
 )
