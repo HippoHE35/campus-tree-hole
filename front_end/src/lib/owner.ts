@@ -18,6 +18,9 @@
 /** localStorage 里的键名 */
 const OWNER_KEY = 'shudong_owner_id'
 
+/** 本机发过的帖子 id 列表（降级用） */
+const MY_POSTS_KEY = 'shudong_my_posts'
+
 /** 身份串长度（十六进制字符），数据库要求至少 16 位 */
 const OWNER_LENGTH = 32
 
@@ -66,3 +69,41 @@ export const OWNER_ID = getOwnerId()
 
 /** 请求头名：数据库的 RLS 策略靠它识别「谁在请求」 */
 export const OWNER_HEADER = 'x-owner-id'
+
+/* --------------------------- 本机发帖记录（降级用） --------------------------- */
+
+/**
+ * 读本机发过的帖子 id 列表
+ *
+ * 正常情况下归属关系存在数据库的 post_owners 表里（更可靠，换浏览器也能认）。
+ * 但数据库还没升级时那张表不存在，界面就会变成「什么帖子都没有」。
+ * 所以本机再存一份，作为降级依据 —— 至少保证「自己发的帖子自己能管」。
+ */
+export function loadMyPostIds(): string[] {
+  try {
+    const raw = localStorage.getItem(MY_POSTS_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed.filter((v) => typeof v === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+/** 记下这条是本机发的 */
+export function rememberMyPost(postId: string): void {
+  try {
+    const list = loadMyPostIds()
+    if (!list.includes(postId)) {
+      // 只留最近 200 条，防止 localStorage 无限膨胀
+      localStorage.setItem(MY_POSTS_KEY, JSON.stringify([...list, postId].slice(-200)))
+    }
+  } catch {
+    /* 隐私模式下 localStorage 可能不可用，忽略即可 */
+  }
+}
+
+/** 某个帖子是不是本机发的（纯本地判断，不查数据库） */
+export function isLocallyMine(postId: string): boolean {
+  return loadMyPostIds().includes(postId)
+}

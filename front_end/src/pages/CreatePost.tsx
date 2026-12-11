@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ImageUploader } from '@/components/ImageUploader'
 import { PageHeader } from '@/components/PageHeader'
-import { OWNER_ID } from '@/lib/owner'
+import { OWNER_ID, rememberMyPost } from '@/lib/owner'
 import { supabase } from '@/lib/supabaseClient'
 
 /** 正文最大字数 */
@@ -61,6 +61,8 @@ export default function CreatePost() {
       })
 
       if (!rpcError && postId) {
+        // 记下这是本机发的（归属表的降级依据）
+        rememberMyPost(postId)
         // 发布成功 → 跳到新帖子的详情页
         navigate(`/post/${postId}`, { replace: true })
         return
@@ -91,6 +93,9 @@ export default function CreatePost() {
         .from('post_owners')
         .insert({ post_id: row.id, owner_id: OWNER_ID })
         .then(undefined, () => undefined)
+
+      // 记下这是本机发的 —— 归属表还没建时，靠这个判断「这条是不是我的」
+      rememberMyPost(row.id)
 
       navigate(`/post/${row.id}`, { replace: true })
     } catch (err) {

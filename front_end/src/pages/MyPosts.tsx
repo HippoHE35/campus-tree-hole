@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { DeletePostButton } from '@/components/DeletePostButton'
 import { PageHeader } from '@/components/PageHeader'
 import { ErrorState } from '@/components/States'
+import { loadMyPostIds } from '@/lib/owner'
 import { supabase } from '@/lib/supabaseClient'
 import type { Post } from '@/types'
 import { toPost } from '@/utils/mappers'
@@ -13,10 +14,11 @@ import { formatFullTime } from '@/utils/time'
  * ------------------------------------------------------------------
  * 集中列出「这台设备上发过的树洞」，可以逐条删除。
  *
- * 数据从哪来：
- *   post_owners 表里存着「哪条帖子属于本机的身份串」，
- *   这张表的 RLS 只允许读到自己那条记录，所以查出来的必然全是自己的。
- *   再拿这些 id 去 posts 表取正文。
+ * 数据从哪来（两条路，先试哪条通哪条）：
+ *   1) 数据库的 post_owners 表 —— 这张表的 RLS 只允许读到自己那条记录，
+ *      所以查出来的必然全是自己的。数据库升级完成后的正常路径。
+ *   2) 本机记录（localStorage）—— 归属表还没建时的降级路径。
+ *      至少保证「自己发的帖子自己能管」这件事一直成立。
  *
  * ⚠️ 为什么清缓存 / 换浏览器后这里会空：
  *   身份串存在 localStorage 里，没了就没法证明那些帖子是自己发的，
@@ -38,13 +40,11 @@ export default function MyPosts() {
       .from('post_owners')
       .select('post_id')
 
-    if (ownersError) {
-      setError(ownersError.message)
-      setLoading(false)
-      return
-    }
-
-    const ids = (owners || []).map((row) => row.post_id)
+    // 归属表还没建 → 退回本机记录
+    const useLocal = Boolean(ownersError)
+    const ids = useLocal
+      ? loadMyPostIds()
+      : (owners || []).map((row) => row.post_id)
 
     if (ids.length === 0) {
       setPosts([])
@@ -60,7 +60,11 @@ export default function MyPosts() {
       .order('created_at', { ascending: false })
 
     if (postsError) {
-      setError(postsError.message)
+      setError(
+        /could not find the table|schema cache|PGRST205/i.test(postsError.message)
+          ? '树洞功能还没准备好，请稍后再试'
+          : postsError.message,
+      )
       setLoading(false)
       return
     }
@@ -114,6 +118,9 @@ export default function MyPosts() {
               在广场点右下角的 ➕ 写一条，发完就会出现在这里。
               <br />
               之后想删掉，也在这里删。
+            </p>
+            <p className="mt-3 text-[11px] leading-5 text-ink-faint/80">
+              只会显示「在这台设备上发过」的帖子，换设备或清缓存后就不再归你管了。
             </p>
             <button
               type="button"

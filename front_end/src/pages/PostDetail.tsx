@@ -4,6 +4,7 @@ import { CommentComposer } from '@/components/CommentComposer'
 import { CommentItem } from '@/components/CommentItem'
 import { DeletePostButton } from '@/components/DeletePostButton'
 import { PageHeader } from '@/components/PageHeader'
+import { PostActionsMenu } from '@/components/PostActionsMenu'
 import { ReportButton } from '@/components/ReportButton'
 import { ErrorState } from '@/components/States'
 import { useComments } from '@/hooks/useComments'
@@ -116,6 +117,18 @@ export default function PostDetail() {
       <main className="mx-auto max-w-md px-4 pt-4">
         {/* 正文卡片 */}
         <article className="animate-fade-up rounded-2xl bg-paper-card p-5 shadow-card ring-1 ring-black/[0.04]">
+          {/* 右上角操作菜单：编辑 / 删除（只有自己发的帖子才显示） */}
+          {isMine ? (
+            <div className="mb-1 flex justify-end">
+              <PostActionsMenu
+                postId={post.id}
+                content={post.content}
+                onDeleted={() => navigate('/', { replace: true })}
+                onUpdated={(text) => setPost((p) => (p ? { ...p, content: text } : p))}
+              />
+            </div>
+          ) : null}
+
           <p className="whitespace-pre-wrap break-words font-serif text-[16px] leading-8 text-ink/90">
             {post.content}
           </p>

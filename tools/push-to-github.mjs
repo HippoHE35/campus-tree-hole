@@ -44,7 +44,11 @@ const MESSAGE =
   '- 新增 front_end/tools/test-owner-setup.mjs：归属机制第一阶段验收脚本\n' +
   '- 新增 front_end/tools/test-delete-permission.mjs：归属机制第二阶段验收脚本\n' +
   '- 发帖加降级兜底：数据库还没升级 create_post 函数时退回直接插表，\n' +
-  '  保证「先能发出去」这件最基本的事不受数据库升级进度影响'
+  '  保证「先能发出去」这件最基本的事不受数据库升级进度影响\n' +
+  '- 按反馈把编辑 / 删除入口挪到正文右上角的「⋯」菜单里（举报旁边也保留删除）\n' +
+  '- 归属判断加本机记录兜底：数据库的归属表还没建时，用 localStorage 里的\n' +
+  '  发帖记录判断「这条是不是我发的」，不让升级进度挡住功能\n' +
+  '- 「我的树洞」页修掉英文报错，表不存在时自动退回本机记录'
 
 /**
  * **新增**文件清单（远端仓库里还没有的）
@@ -105,6 +109,7 @@ const FILES = [
   'docs/数据库设计说明.md',
   'front_end/src/components/ReportButton.tsx',
   'front_end/src/components/DeletePostButton.tsx',
+  'front_end/src/components/PostActionsMenu.tsx',
   'front_end/src/hooks/usePostOwnership.ts',
   'front_end/src/lib/owner.ts',
   'front_end/src/pages/MyPosts.tsx',
