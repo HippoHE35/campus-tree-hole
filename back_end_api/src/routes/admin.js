@@ -208,6 +208,23 @@ export function registerAdminRoutes(router, config) {
     if (!result.ok) return fail(400, 'CREATE_FAILED', result.message || '创建失败')
     return json({ data: result.report })
   })
+
+  /**
+   * POST /api/admin/reports/clear-processed —— 清掉「处理过的」举报记录
+   * ------------------------------------------------------------------
+   * 处理完的举报没有再看头的价值，留着只会一直挂在列表里，
+   * 每次刷新都冒出来一遍，像是没处理干净。
+   *
+   * 清 status 为 handled（举报成立）和 rejected（举报不成立）两种，
+   * 待处理（open）的保留。
+   */
+  router.post('/api/admin/reports/clear-processed', async (ctx) => {
+    if (!ctx.user) return fail(401, 'UNAUTHORIZED', '登录已失效，请重新登录')
+
+    const result = await ctx.store.clearProcessedReports()
+    if (!result.ok) return fail(500, 'CLEAR_FAILED', result.message || '清理失败')
+    return json({ data: { removed: result.removed } })
+  })
 }
 
 /**

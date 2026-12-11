@@ -214,4 +214,8 @@ export const api = {
       method: 'PATCH',
       body: payload,
     }),
+
+  /** 清掉「处理过的」举报记录（已处理 + 已驳回，待处理的保留） */
+  clearProcessedReports: () =>
+    request<{ removed: number }>('/api/admin/reports/clear-processed', { method: 'POST' }),
 }

@@ -470,6 +470,30 @@ export function createStore(config) {
     }
   }
 
+  /**
+   * 清理「处理过的」举报记录
+   * ------------------------------------------------------------------
+   * 为什么需要它：
+   *   举报一旦处理完，这条记录本身就没有再看头的价值了 ——
+   *   留着只会一直挂在「举报处理」的列表里，每次刷新都冒出来一遍，
+   *   像是没处理干净。
+   *
+   * 清掉两种「处理完的」：
+   *   handled  —— 举报成立，原帖已被删除
+   *   rejected —— 举报不成立，原帖保留
+   * 待处理（open）的当然保留 —— 那是还没干的活。
+   */
+  async function clearProcessedReports() {
+    const result = await db.delete(
+      'reports',
+      { status: 'in.(handled,rejected)' },
+      adminHeaders,
+    )
+    if (result.error) return { ok: false, message: result.error.message }
+    const removed = Array.isArray(result.data) ? result.data.length : 0
+    return { ok: true, removed }
+  }
+
   /** 手动补录举报 */
   async function createReport({ post_id: postId, reason }) {
     const inserted = await db.insert('reports', { post_id: postId, reason })
@@ -500,6 +524,7 @@ export function createStore(config) {
     deleteComment,
     listReports,
     updateReport,
+    clearProcessedReports,
     createReport,
   }
 }
