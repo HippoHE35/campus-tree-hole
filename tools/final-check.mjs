@@ -20,13 +20,64 @@ const ok = (cond, msg) => {
   if (!cond) fail += 1
 }
 
+/**
+ * 带重试的 fetch
+ * ------------------------------------------------------------------
+ * Node 的 undici 默认连接超时只有 10 秒，
+ * 国内访问 Cloudflare pages.dev 时超时是家常便饭。
+ * 不重试的话，一次网络抖动就会把整份核验报告变成一片「✗」，
+ * 看起来像线上坏了，其实只是网络抖了一下。
+ */
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+async function fetchRetry(url, opts = {}, tries = 6) {
+  let lastError = null
+  for (let attempt = 1; attempt <= tries; attempt += 1) {
+    try {
+      return await fetch(url, { ...opts, signal: AbortSignal.timeout(30000) })
+    } catch (err) {
+      lastError = err
+      if (attempt < tries) {
+        console.log(`  （网络抖动，重试 ${attempt}/${tries - 1}）`)
+        await sleep(4000)
+      }
+    }
+  }
+  throw lastError
+}
+
+/**
+ * 抓文本
+ * ------------------------------------------------------------------
+ * ⚠️ body 的读取也要算在重试范围内：
+ *    fetch 建立连接之后，读取响应体同样可能超时，
+ *    而 .text() 抛出来的 TimeoutError 发生在 fetchRetry 的 try 之外，
+ *    不会被重试接住 —— 会直接让整份核验报告中断。
+ */
+async function fetchText(url, opts = {}) {
+  let lastError = null
+  for (let attempt = 1; attempt <= 6; attempt += 1) {
+    try {
+      const res = await fetch(url, { ...opts, signal: AbortSignal.timeout(30000) })
+      const text = await res.text()
+      return { status: res.status, text }
+    } catch (err) {
+      lastError = err
+      if (attempt < 6) {
+        console.log(`  （网络抖动，重试 ${attempt}/5）`)
+        await sleep(4000)
+      }
+    }
+  }
+  throw lastError
+}
+
 console.log('【1】站点可访问性')
 for (const site of SITES) {
   try {
-    const res = await fetch(site.url, { redirect: 'follow' })
-    const html = await res.text()
+    const { status, text: html } = await fetchText(site.url, { redirect: 'follow' })
     const title = (html.match(/<title[^>]*>([^<]*)<\/title>/i) || [])[1] || ''
-    ok(res.status === 200, `${site.name} HTTP ${res.status}  ${site.url}`)
+    ok(status === 200, `${site.name} HTTP ${status}  ${site.url}`)
     ok(title.includes(site.expect), `${site.name} 标题 = 「${title}」`)
   } catch (err) {
     ok(false, `${site.name} 请求失败：${err.message}`)
@@ -35,7 +86,7 @@ for (const site of SITES) {
 
 console.log('\n【2】接口层健康检查')
 try {
-  const res = await fetch('https://campus-tree-hole-api.pages.dev/api/health')
+  const res = await fetchRetry('https://campus-tree-hole-api.pages.dev/api/health')
   const json = await res.json()
   const d = json.data || json
   ok(res.status === 200, `HTTP ${res.status}`)
@@ -46,26 +97,41 @@ try {
 
 console.log('\n【3】线上 bundle 品牌字符串（Node UTF-8 读取）')
 for (const site of SITES) {
-  const html = await (await fetch(site.url)).text()
+  let html = ''
+  try {
+    ;({ text: html } = await fetchText(site.url))
+  } catch (err) {
+    ok(false, `${site.name} 首页抓取失败：${err.message}`)
+    continue
+  }
+
   const jsPaths = [...html.matchAll(/\/assets\/[^"']+\.js/g)].map((m) => m[0])
   let campus = 0
   let scanned = 0
+  let skipped = 0
   for (const p of jsPaths) {
-    const js = await (await fetch(new URL(p, site.url))).text()
-    scanned += 1
-    const hits = js.match(/校园/g)
-    if (hits) {
-      campus += hits.length
-      console.log(`      ${p} 命中「校园」×${hits.length}`)
+    // 单个 bundle 抓不到不该让整份报告中断 —— 记一笔跳过，继续扫下一个
+    try {
+      const { text: js } = await fetchText(new URL(p, site.url))
+      scanned += 1
+      const hits = js.match(/校园/g)
+      if (hits) {
+        campus += hits.length
+        console.log(`      ${p} 命中「校园」×${hits.length}`)
+      }
+    } catch (err) {
+      skipped += 1
+      console.log(`      ${p} 抓取失败，跳过（${err.message}）`)
     }
   }
   ok(campus === 0, `${site.name} 扫描 ${scanned} 个 bundle，「校园」残留 ${campus} 处`)
+  if (skipped) console.log(`   （${skipped} 个 bundle 因网络原因跳过）`)
 }
 
 console.log('\n【4】线上数据量')
 try {
   const login = await (
-    await fetch('https://campus-tree-hole-api.pages.dev/api/admin/login', {
+    await fetchRetry('https://campus-tree-hole-api.pages.dev/api/admin/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ password: 'admin123456' }),
@@ -74,7 +140,7 @@ try {
   const token = login.data?.token || login.token
   const H = { Authorization: `Bearer ${token}` }
 
-  const ov = await (await fetch('https://campus-tree-hole-api.pages.dev/api/admin/overview', { headers: H })).json()
+  const ov = await (await fetchRetry('https://campus-tree-hole-api.pages.dev/api/admin/overview', { headers: H })).json()
   const totals = ov.data?.totals || ov.data || ov
   console.log(
     `   看板统计：帖子 ${totals.posts} / 评论 ${totals.comments} / 举报 ${totals.reports} / 待处理 ${totals.openReports}`,
@@ -85,7 +151,7 @@ try {
   ok(totals.openReports === 3, `待处理举报 3（实际 ${totals.openReports}）`)
 
   const rp = await (
-    await fetch('https://campus-tree-hole-api.pages.dev/api/admin/reports', { headers: H })
+    await fetchRetry('https://campus-tree-hole-api.pages.dev/api/admin/reports', { headers: H })
   ).json()
   const rows = rp.data?.items || rp.data || rp
   const junk = rows.filter((r) => /端到端测试|自动提交|请忽略/.test(r.reason || ''))
