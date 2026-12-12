@@ -317,6 +317,21 @@ try {
   else bad('数据库正文没更新', row2.data?.[0]?.content)
 
   console.log('\n【5】用「删除」删掉它')
+  // 删之前先拍「我的树洞」——
+  // 这时候列表里正好有这一条，能拍到真实内容（而不是空状态）
+  if (SHOT_DIR) {
+    await cdp.send('Page.navigate', { url: `${BASE}/my` })
+    await waitForLoad(cdp)
+    await sleep(1800)
+    const shot = await cdp.send('Page.captureScreenshot', { format: 'png' })
+    await writeFile(path.join(SHOT_DIR, '14-前台我的树洞.png'), Buffer.from(shot.data, 'base64'))
+    console.log('   已保存我的树洞截图')
+    // 回到详情页继续测删除
+    await cdp.send('Page.navigate', { url: `${BASE}/post/${postId}` })
+    await waitForLoad(cdp)
+    await sleep(1500)
+  }
+
   await cdp.evaluate(`(() => {
     const btn = document.querySelector('button[aria-label="更多操作"]');
     if (btn) btn.click();
@@ -366,13 +381,6 @@ try {
   const myText = await cdp.evaluate(`(document.body.innerText || '')`)
   if (!myText.includes('这条被改过')) ok('「我的树洞」里已经没有这条了')
   else bad('「我的树洞」里还留着这条')
-
-  if (SHOT_DIR) {
-    await sleep(600)
-    const shot = await cdp.send('Page.captureScreenshot', { format: 'png' })
-    await writeFile(path.join(SHOT_DIR, '14-前台我的树洞.png'), Buffer.from(shot.data, 'base64'))
-    console.log('   已保存我的树洞截图')
-  }
 
   ws.close()
 } finally {

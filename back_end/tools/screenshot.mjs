@@ -168,11 +168,11 @@ async function main() {
     if (!passwordInput) throw new Error('找不到密码输入框')
 
     await cdp.evaluate(`document.querySelector('input[type="password"]').focus(); true`)
-    for (const ch of PASSWORD) {
-      await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', text: ch })
-      await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', text: ch })
-    }
-    await sleep(300)
+    // 用 insertText 一次性插入，而不是逐字符 dispatchKeyEvent：
+    // 某些 Chrome 版本里 keyDown+text 会触发两次 input，
+    // 11 位口令会变成 22 位，后端直接判口令错误，截出来的全是登录页。
+    await cdp.send('Input.insertText', { text: PASSWORD })
+    await sleep(400)
 
     const typed = await cdp.evaluate(
       `document.querySelector('input[type="password"]')?.value?.length || 0`,

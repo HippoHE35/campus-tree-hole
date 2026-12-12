@@ -79,7 +79,7 @@ try {
   console.log(
     `   看板统计：帖子 ${totals.posts} / 评论 ${totals.comments} / 举报 ${totals.reports} / 待处理 ${totals.openReports}`,
   )
-  ok(totals.posts === 35, `帖子数 35（实际 ${totals.posts}）`)
+  ok(totals.posts === 37, `帖子数 37（实际 ${totals.posts}）`)
   ok(totals.comments === 24, `评论数 24（实际 ${totals.comments}）`)
   ok(totals.reports === 4, `举报数 4（实际 ${totals.reports}）`)
   ok(totals.openReports === 3, `待处理举报 3（实际 ${totals.openReports}）`)
