@@ -25,45 +25,34 @@ const OWNER = 'HippoHE35'
 const REPO = 'campus-tree-hole'
 const BRANCH = 'main'
 const MESSAGE =
-  '树洞：前台删除自己的树洞 + 收紧数据库写权限\n\n' +
-  '- 前台新增「删除自己的树洞」：详情页删除按钮 + 「我的树洞」页集中管理\n' +
-  '  - 身份靠本机随机身份串（localStorage）+ 请求头 x-owner-id 识别\n' +
-  '  - 归属单独存 post_owners 表：posts 的读取是公开的，归属放那儿等于\n' +
-  '    把「谁发的」公开了，谁都能抄走去删别人的帖\n' +
-  '  - 删帖时帖子、评论、举报、归属记录由外键 on delete cascade 一起清掉\n' +
-  '- 数据库权限收紧（需在 Supabase SQL Editor 执行，脚本已随源码提供）\n' +
-  '  - 之前 posts / comments / reports 的 RLS 全是 using (true)，\n' +
-  '    任何拿到前台 bundle 里明文 publishable 密钥的人都能改删任何数据\n' +
-  '  - 现在：帖子只有本人能改删，后台另有一条特权通道；\n' +
-  '    评论与举报的改删只留给后台；读取和新增仍然公开\n' +
-  '  - 后台特权通道用 ADMIN_DELETE_KEY 的 sha256 哈希比对，\n' +
-  '    明文只放 Cloudflare Pages Secrets，仓库里只有单向哈希\n' +
-  '- 发帖改走 create_post 函数：一次事务写完帖子和归属，\n' +
-  '  避免留下「帖子发出去了但没人认领、谁都删不掉」的孤儿帖\n' +
-  '- 接口层：后台删帖 / 删评论 / 改举报状态带上特权通道请求头\n' +
-  '- 新增 front_end/tools/test-owner-setup.mjs：归属机制第一阶段验收脚本\n' +
-  '- 新增 front_end/tools/test-delete-permission.mjs：归属机制第二阶段验收脚本\n' +
-  '- 发帖加降级兜底：数据库还没升级 create_post 函数时退回直接插表，\n' +
-  '  保证「先能发出去」这件最基本的事不受数据库升级进度影响\n' +
-  '- 按反馈把编辑 / 删除入口挪到正文右上角的「⋯」菜单里（举报旁边也保留删除）\n' +
-  '- 归属判断加本机记录兜底：数据库的归属表还没建时，用 localStorage 里的\n' +
-  '  发帖记录判断「这条是不是我发的」，不让升级进度挡住功能\n' +
-  '- 「我的树洞」页修掉英文报错，表不存在时自动退回本机记录\n' +
-  '- 新增 front_end/tools/test-delete-flow.mjs：删除功能端到端验收（17 项），\n' +
-  '  走真实发帖 → ⋯ 菜单 → 编辑 → 删除的完整路径\n' +
-  '- 新增 front_end/tools/diagnose-page.mjs：打开任意页面看渲染结果与 console 报错\n' +
-  '- 验收脚本加连接预热与 readyState 等待：国内访问 pages.dev 首次建连要 5~7 秒，\n' +
-  '  bundle 没下完时 body 是空的，断言会整片误判成失败\n' +
-  '- 举报处理页不再让处理过的记录反复出现：\n' +
-  '  · 默认筛选从「全部」改成「待处理」，处理过的默认不占地方\n' +
-  '  · 处理完立刻从列表移除（乐观更新 + 静默刷新），不再闪一下 loading\n' +
-  '  · 新增「清除已处理」按钮，一键清掉已处理 / 已驳回的举报记录\n' +
-  '- 接口层新增 POST /api/admin/reports/clear-processed 供后台调用\n' +
-  '- 新增 back_end/tools/test-reports-flow.mjs：举报处理行为验收（15 项），\n' +
-  '  走真实登录 → 默认筛选 → 处理 → 消失 → 归档 → 清除的完整路径\n' +
-  '  · 口令用 Input.insertText 一次插入：逐字符 dispatchKeyEvent 在某些\n' +
-  '    Chrome 版本里会触发两次 input，11 位口令会变成 22 位\n' +
-  '  · 断言与操作走同一个接口层（默认本机 4101），避免外网抖动造成误判'
+  '树洞：找回之前发过的树洞 + 认领防越权\n\n' +
+  '- 前台「我的树洞」新增「找回来」\n' +
+  '  · 按内容找：输入还记得的关键词（支持多个），在最近 7/30 天的树洞里搜，\n' +
+  '    勾选后批量「认领」回自己名下\n' +
+  '  · 按链接找：粘贴帖子详情页地址直接收进来（原来只有这一条路径）\n' +
+  '  · 搜不到就换词；认领有明确回执（认领成功 / 已记在本机 / 已属于别人）\n' +
+  '- 本机发帖档案扩成全量记录（id + 正文摘要 + 发布时间），不再只存 id\n' +
+  '  · 老格式（只有 id 的数组）自动兼容，升级不清空已有记录\n' +
+  '  · 数据库没连上时，靠本地档案也能把内容显示出来\n' +
+  '  · 「我的树洞」加载时会把本机档案里数据库还没登记的条目悄悄补登记一次\n' +
+  '- 数据库：认领加「未认领」校验，防止认领并删除他人帖子\n' +
+  '  · 新增 post_is_unclaimed(uuid)：security definer，绕过 RLS 看完整归属表，\n' +
+  '    判定「这条还没被任何人认领，且是最近 30 天内发的」\n' +
+  '  · post_owners 的 insert 策略加上这个校验 —— 一条帖子只能被认领一次\n' +
+  '  · 新增 post_belongs_to(uuid, text)：判定归属，收紧后的删除/修改策略改用它，\n' +
+  '    避免「策略里查带 RLS 的表」这种容易出岔子的写法\n' +
+  '- 数据库脚本合并成一份：back_end_api/supabase/05_一次性执行_归属与权限.sql\n' +
+  '  · = 03 建归属表和函数 + 04 收紧写权限，粘贴一次就行\n' +
+  '  · 由 tools/build-one-click-sql.mjs 自动生成，改逻辑改那两份再重新生成，\n' +
+  '    避免手工维护两份内容走样\n' +
+  '- 修「找回」面板的状态丢失：列表刷新时整页切骨架屏会把面板卸载掉，\n' +
+  '  导致「点了认领却什么都没发生」—— 面板改成常驻，不再跟着刷新卸载\n' +
+  '- 发帖 / 编辑 / 删除时同步维护本机档案（内容摘要会跟着编辑更新）\n' +
+  '- 新增 front_end/tools/test-recover-flow.mjs：找回流程端到端验收（27 项），\n' +
+  '  走真实搜索 → 勾选 → 认领 → 进列表 → 删除的完整路径\n' +
+  '- 新增 back_end_api/tools/check-admin-key-hash.mjs：\n' +
+  '  核对 .env 里的 ADMIN_DELETE_KEY 与 SQL 脚本里写死的哈希是否一致\n' +
+  '  （后台特权通道靠哈希比对，两边对不上后台操作会静默失败）\n'
 
 /**
  * **新增**文件清单（远端仓库里还没有的）
@@ -103,7 +92,9 @@ const FILES = [
   'back_end_api/src/store.js',
   'back_end_api/supabase/03_post_owner_setup.sql',
   'back_end_api/supabase/04_post_owner_enforce.sql',
+  'back_end_api/supabase/05_一次性执行_归属与权限.sql',
   'back_end_api/tools/check-hash.mjs',
+  'back_end_api/tools/check-admin-key-hash.mjs',
   'back_end_api/tools/check-online-api.mjs',
   'back_end_api/tools/deploy-pages.mjs',
   'back_end_api/tools/deploy-worker.mjs',
@@ -126,6 +117,7 @@ const FILES = [
   'front_end/src/components/ReportButton.tsx',
   'front_end/src/components/DeletePostButton.tsx',
   'front_end/src/components/PostActionsMenu.tsx',
+  'front_end/src/components/RecoverPostsPanel.tsx',
   'front_end/src/hooks/usePostOwnership.ts',
   'front_end/src/lib/owner.ts',
   'front_end/src/pages/MyPosts.tsx',
@@ -138,6 +130,7 @@ const FILES = [
   'front_end/tools/screenshot.mjs',
   'front_end/tools/serve-dist.mjs',
   'front_end/tools/test-delete-flow.mjs',
+  'front_end/tools/test-recover-flow.mjs',
   'front_end/tools/test-owner-setup.mjs',
   'front_end/tools/test-delete-permission.mjs',
   'front_end/tools/test-report-flow.mjs',
@@ -146,6 +139,7 @@ const FILES = [
   'tools/check-bundle-strings.mjs',
   'tools/check-closed-loop.mjs',
   'tools/check-live-bundle.mjs',
+  'tools/build-one-click-sql.mjs',
   'tools/config-back-end-pages.mjs',
   'tools/diagnose-page.mjs',
   'tools/diff-remote.mjs',

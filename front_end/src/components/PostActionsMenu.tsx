@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { forgetMyPost, rememberMyPost } from '@/lib/owner'
 import { supabase } from '@/lib/supabaseClient'
 
 /**
@@ -101,6 +102,11 @@ export function PostActionsMenu({ postId, content, onDeleted, onUpdated }: PostA
 
     setEditing(false)
     setBusy(false)
+
+    // 正文改了，本机档案里存的摘要也跟着改
+    // （「找回之前发过的」是按正文搜的，摘要过期了就搜不到了）
+    rememberMyPost(postId, text)
+
     onUpdated?.(text)
   }
 
@@ -125,6 +131,10 @@ export function PostActionsMenu({ postId, content, onDeleted, onUpdated }: PostA
 
     setDeleting(false)
     setBusy(false)
+
+    // 帖子没了，本机档案里这条也要跟着去掉
+    forgetMyPost(postId)
+
     onDeleted?.()
   }
 

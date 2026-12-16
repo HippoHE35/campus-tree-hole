@@ -62,7 +62,8 @@ export default function CreatePost() {
 
       if (!rpcError && postId) {
         // 记下这是本机发的（归属表的降级依据）
-        rememberMyPost(postId)
+        // 连正文和发布时间一起记 —— 「找回之前发过的」要靠这些内容来搜
+        rememberMyPost(postId, text)
         // 发布成功 → 跳到新帖子的详情页
         navigate(`/post/${postId}`, { replace: true })
         return
@@ -95,7 +96,8 @@ export default function CreatePost() {
         .then(undefined, () => undefined)
 
       // 记下这是本机发的 —— 归属表还没建时，靠这个判断「这条是不是我的」
-      rememberMyPost(row.id)
+      // 同样把正文记进去，「找回之前发过的」才能按内容搜到它
+      rememberMyPost(row.id, text)
 
       navigate(`/post/${row.id}`, { replace: true })
     } catch (err) {

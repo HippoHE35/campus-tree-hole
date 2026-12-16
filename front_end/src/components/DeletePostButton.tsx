@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { forgetMyPost } from '@/lib/owner'
 import { supabase } from '@/lib/supabaseClient'
 
 /**
@@ -63,6 +64,11 @@ export function DeletePostButton({ postId, onDeleted }: DeletePostButtonProps) {
 
     setOpen(false)
     setSubmitting(false)
+
+    // 帖子没了，本机档案里这条也要跟着去掉，
+    // 否则「我的树洞」里会一直挂着一个已经不存在的内容
+    forgetMyPost(postId)
+
     onDeleted?.()
   }
 
