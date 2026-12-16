@@ -94,13 +94,20 @@ try {
 console.log('\n【1】本人删自己的树洞 → 应该成功')
 const before = await rest(`comments?post_id=eq.${postId}&select=id`)
 const reportsBefore = await rest(`reports?post_id=eq.${postId}&select=id`)
-const ownersBefore = await rest(`post_owners?post_id=eq.${postId}&select=post_id`)
+// 归属表开了行级安全，只有带对身份串才读得到 —— 不带就永远是 0 条
+const ownersBefore = await rest(`post_owners?post_id=eq.${postId}&select=post_id`, {
+  owner: OWNER_A,
+})
 console.log(
   `  删除前：评论 ${before.data?.length ?? 0} 条 / 举报 ${reportsBefore.data?.length ?? 0} 条 / 归属 ${ownersBefore.data?.length ?? 0} 条`,
 )
 
 const delMine = await rest(`posts?id=eq.${postId}`, { method: 'DELETE', owner: OWNER_A })
-ok(delMine.status === 200, `本人删除 → HTTP ${delMine.status}`)
+// PostgREST 删成功返回 204（没要返回体）；返回 200 是带了 Prefer: return=representation 的情况
+ok(
+  delMine.status === 200 || delMine.status === 204,
+  `本人删除 → HTTP ${delMine.status}`,
+)
 
 const gone = await rest(`posts?id=eq.${postId}&select=id`)
 ok(gone.status === 200 && (!gone.data || gone.data.length === 0), '帖子已从库里消失')
@@ -108,7 +115,9 @@ ok(gone.status === 200 && (!gone.data || gone.data.length === 0), '帖子已从�
 console.log('\n【2】级联清理')
 const commentsAfter = await rest(`comments?post_id=eq.${postId}&select=id`)
 const reportsAfter = await rest(`reports?post_id=eq.${postId}&select=id`)
-const ownersAfter = await rest(`post_owners?post_id=eq.${postId}&select=post_id`)
+const ownersAfter = await rest(`post_owners?post_id=eq.${postId}&select=post_id`, {
+  owner: OWNER_A,
+})
 ok(!commentsAfter.data || commentsAfter.data.length === 0, `评论已级联清除（剩 ${commentsAfter.data?.length ?? 0} 条）`)
 ok(!reportsAfter.data || reportsAfter.data.length === 0, `举报已级联清除（剩 ${reportsAfter.data?.length ?? 0} 条）`)
 ok(!ownersAfter.data || ownersAfter.data.length === 0, `归属记录已级联清除（剩 ${ownersAfter.data?.length ?? 0} 条）`)

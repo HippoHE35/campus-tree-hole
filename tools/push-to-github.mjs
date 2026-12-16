@@ -73,7 +73,19 @@ const MESSAGE =
   '  函数里把 search_path 钉死成 public 的话，pgcrypto 的 digest() 可能找不到\n' +
   '  （Supabase 把它装在 extensions 模式里），报错还落在函数体里，很难联想到\n' +
   '- 演示数据按种子重灌一遍：补回缺失的演示帖与评论，\n' +
-  '  举报状态恢复成 1 条已处理 + 3 条待处理，与文档和截图数字一致\n'
+  '  举报状态恢复成 1 条已处理 + 3 条待处理，与文档和截图数字一致\n' +
+  '- 数据库升级已执行完毕并通过验收：\n' +
+  '  · 表 / 4 个函数 / 8 条策略全部就位\n' +
+  '  · 本人删自己的 → 成功；换身份串删别人的 → 被行级安全拦住；\n' +
+  '    后台特权通道（ADMIN_DELETE_KEY 哈希比对）仍然可用\n' +
+  '  · 归属表带行级安全后，只有本人能读到自己那条归属记录\n' +
+  '- 修验收脚本的清理逻辑：权限收紧之后，不带身份串的裸 DELETE 请求\n' +
+  '  会被行级安全挡掉 —— 返回 204 看着像成功，实际一行都没删，\n' +
+  '  测试帖就残留在库里了。现在清理都带上浏览器的身份串，\n' +
+  '  并且删完再查一次确认真的删掉了（不靠状态码，靠事实）\n' +
+  '- 新增 tools/cleanup-test-posts.mjs：走后台特权通道清测试残留（兜底）\n' +
+  '- 新增 back_end_api/supabase/parts/5-可选-清理重复策略.sql：\n' +
+  '  删掉 Supabase 建表向导留下的一条重复 INSERT 策略，让策略清单与文档对得上\n'
 
 /**
  * **新增**文件清单（远端仓库里还没有的）
@@ -118,6 +130,7 @@ const FILES = [
   'back_end_api/supabase/parts/2-判定函数.sql',
   'back_end_api/supabase/parts/3-归属表策略与发帖函数.sql',
   'back_end_api/supabase/parts/4-收紧写权限.sql',
+  'back_end_api/supabase/parts/5-可选-清理重复策略.sql',
   'back_end_api/tools/check-hash.mjs',
   'back_end_api/tools/check-admin-key-hash.mjs',
   'back_end_api/tools/check-online-api.mjs',
@@ -168,6 +181,7 @@ const FILES = [
   'tools/check-live-bundle.mjs',
   'tools/check-sql-syntax.mjs',
   'tools/build-sql-parts.mjs',
+  'tools/cleanup-test-posts.mjs',
   'tools/config-back-end-pages.mjs',
   'tools/diagnose-page.mjs',
   'tools/diff-remote.mjs',

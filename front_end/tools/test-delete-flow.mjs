@@ -177,6 +177,15 @@ const edge = spawn(
 
 /** 测试帖子的 id（从地址栏拿） */
 let postId = null
+/**
+ * 浏览器这次会话的身份串
+ * ⚠️ 声明在 try 外面 —— 收尾清理在 finally 里要用它，
+ *    声明在 try 内部的话，测试中途失败时 finally 会撞上 TDZ 报错，
+ *    把真正的失败原因盖掉。
+ */
+let ownerId = ''
+/** CDP 连接（收尾清理时要用，声明在 try 外面避免 TDZ 报错） */
+let cdp = null
 
 try {
   await waitForDevTools()
@@ -188,7 +197,7 @@ try {
     ws.addEventListener('error', rej)
   })
 
-  const cdp = new CDP(ws)
+  cdp = new CDP(ws)
   await cdp.send('Page.enable')
   await cdp.send('Runtime.enable')
   await cdp.send('Emulation.setDeviceMetricsOverride', {
@@ -389,9 +398,24 @@ try {
 
   console.log('\n【收尾】清理测试数据')
   if (postId) {
-    const del = await sb(`posts?id=eq.${postId}`, { method: 'DELETE' })
-    if (del.ok) ok('测试帖子已删除')
-    else bad('测试帖子没删掉', `HTTP ${del.status}`)
+    // ⚠️ 必须带上浏览器的身份串来删：
+    //    数据库权限收紧之后（posts 的删除只认「本人」或后台特权通道），
+    //    不带 x-owner-id 的裸请求会被行级安全挡掉 ——
+    //    返回 204 看着像成功，实际一行都没删，测试帖就残留在库里了。
+    if (!ownerId && cdp) {
+      ownerId = await cdp.evaluate(`localStorage.getItem('shudong_owner_id') || ''`)
+    }
+    const del = await sb(`posts?id=eq.${postId}`, {
+      method: 'DELETE',
+      headers: ownerId ? { 'x-owner-id': ownerId } : {},
+    })
+    // 再查一次确认真的删掉了（不靠状态码，靠事实）
+    const check = await sb(`posts?id=eq.${postId}&select=id`)
+    if (del.ok && !check.data?.length) ok('测试帖子已删除')
+    else {
+      bad('测试帖子没删掉', `HTTP ${del.status}`)
+      console.log('   提示：可以跑 node tools/cleanup-test-posts.mjs 走后台通道清残留')
+    }
   } else {
     console.log('   （没发成功，无需清理）')
   }

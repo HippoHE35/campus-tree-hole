@@ -161,6 +161,33 @@ try {
   for (const r of rows) {
     console.log(`   - [${r.status}] handledAt=${r.handledAt ?? 'null'}  ${r.reason}`)
   }
+
+  // 帖子侧的测试残留
+  //
+  // ⚠️ 这条检查是补上的 —— 之前只查了举报，没查帖子。
+  //    数据库权限收紧之后，验收脚本用「不带身份串的裸 DELETE」删测试帖
+  //    会被行级安全挡掉：返回 204 看着像成功，实际一行都没删。
+  //    结果测试帖留在库里，线上帖子数就和文档对不上了。
+  //    帖子侧的残留必须一起查。
+  const allPosts = await (
+    await fetchRetry(
+      `https://nhxgiyxxotcgrdpeiqrl.supabase.co/rest/v1/posts?select=id,content&limit=500`,
+      {
+        headers: {
+          apikey: process.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_kduIZWp0GnOr_3A1Thy95Q_caI3XKlS',
+          Authorization: `Bearer ${process.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_kduIZWp0GnOr_3A1Thy95Q_caI3XKlS'}`,
+        },
+      },
+    )
+  ).json()
+  const junkPosts = (allPosts || []).filter((p) => /验收|测试帖|请忽略/.test(p.content || ''))
+  ok(junkPosts.length === 0, `无测试残留帖子（命中 ${junkPosts.length} 条）`)
+  for (const p of junkPosts) {
+    console.log(`   ! ${p.id.slice(0, 8)}… ${String(p.content).slice(0, 40)}`)
+  }
+  if (junkPosts.length > 0) {
+    console.log('   清理命令：node tools/cleanup-test-posts.mjs')
+  }
 } catch (err) {
   ok(false, `数据核对失败：${err.message}`)
 }

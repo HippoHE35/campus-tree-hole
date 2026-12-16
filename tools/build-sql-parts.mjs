@@ -33,7 +33,11 @@ async function readParts() {
   const files = (await readdir(PARTS_DIR)).filter((f) => /^\d-.*\.sql$/.test(f)).sort()
   const parts = []
   for (const file of files) {
-    parts.push({ file, body: (await readFile(path.join(PARTS_DIR, file), 'utf8')).trim() })
+    // 文件名里带「可选」的**不进合并版** ——
+    // 合并版是「一次跑完就完事」的主路径，可选步骤混进去会让人困惑。
+    const optional = file.includes('可选')
+    const body = (await readFile(path.join(PARTS_DIR, file), 'utf8')).trim()
+    parts.push({ file, body, optional })
   }
   return parts
 }
@@ -69,8 +73,9 @@ const HEADER = `-- =============================================================
 `
 
 const parts = await readParts()
+const mainParts = parts.filter((p) => !p.optional)
 
-if (parts.length === 0) {
+if (mainParts.length === 0) {
   console.error('parts/ 目录里没找到分段文件')
   process.exit(1)
 }
@@ -82,7 +87,7 @@ const divider = (n) => `
 `
 
 const combined = [HEADER]
-parts.forEach((part, index) => {
+mainParts.forEach((part, index) => {
   if (index > 0) combined.push(divider(index + 1))
   combined.push(part.body)
   combined.push('')
@@ -92,8 +97,9 @@ const outFile = path.join(SQL_DIR, '05_一次性执行_归属与权限.sql')
 await writeFile(outFile, combined.join('\n'), 'utf8')
 
 console.log('✅ 已生成:', path.relative(ROOT, outFile))
-console.log('   分段数:', parts.length)
+console.log('   主分段数:', mainParts.length)
 for (const p of parts) {
-  console.log(`     · ${p.file}  (${p.body.split('\n').length} 行)`)
+  const mark = p.optional ? '（可选，不进合并版）' : ''
+  console.log(`     · ${p.file}  (${p.body.split('\n').length} 行) ${mark}`)
 }
 console.log('   合并版:', combined.join('\n').split('\n').length, '行')

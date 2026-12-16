@@ -165,6 +165,17 @@ const CONTENT_B = `【链接验收】${stamp} 这条靠链接收回来`
 /** 造出来的两条帖子 id */
 let postA = null
 let postB = null
+/**
+ * 浏览器这次会话的身份串（localStorage 的 shudong_owner_id）
+ *
+ * ⚠️ 必须声明在 try 外面：
+ *    收尾的清理逻辑在 finally 里要用它，
+ *    如果声明在 try 块内部，测试在中途失败时 finally 会撞上
+ *    「变量还没初始化」的 TDZ 报错，把真正的失败原因盖掉。
+ */
+let ownerId = ''
+/** CDP 连接（收尾清理时要用，声明在 try 外面避免 TDZ 报错） */
+let cdp = null
 
 const edge = spawn(
   EDGE,
@@ -224,7 +235,7 @@ try {
     ws.addEventListener('error', rej)
   })
 
-  const cdp = new CDP(ws)
+  cdp = new CDP(ws)
   await cdp.send('Page.enable')
   await cdp.send('Runtime.enable')
   await cdp.send('Emulation.setDeviceMetricsOverride', {
@@ -312,14 +323,33 @@ try {
   else bad('「我的树洞」列表里没有这条')
 
   // 数据库侧：归属表建好之后，这里应该能查到归属
-  const ownerRow = await sb(`post_owners?post_id=eq.${postA}&select=post_id`)
-  if (ownerRow.ok && ownerRow.data?.length) ok('数据库里已经登记了归属')
+  //
+  // ⚠️ 必须带上浏览器的身份串去查：
+  //    post_owners 开了行级安全，只允许「本人」读到自己那一行。
+  //    不带 x-owner-id 的话，查询会返回空数组 ——
+  //    那是权限在正确工作，不是数据没写进去。
+  //    身份串从浏览器 localStorage 里取（shudong_owner_id）。
+  ownerId = await cdp.evaluate(`localStorage.getItem('shudong_owner_id') || ''`)
+  if (ownerId) ok('读到浏览器身份串', `${ownerId.slice(0, 8)}…`)
+  const ownerRow = await sb(`post_owners?post_id=eq.${postA}&select=post_id`, {
+    headers: ownerId ? { 'x-owner-id': ownerId } : {},
+  })
+  if (ownerRow.ok && ownerRow.data?.length) ok('数据库里已经登记了归属（RLS 放行，说明确实写进去了）')
   else {
     const missing = /could not find the table|PGRST205|schema cache/i.test(
       JSON.stringify(ownerRow.data),
     )
     if (missing) ok('归属表还没建（本机已记下，等数据库升级后自动补登记）')
     else bad('数据库里没有归属记录', JSON.stringify(ownerRow.data))
+  }
+
+  // 反向验证：换个身份串查，同一条记录就看不到了（证明 RLS 真的生效）
+  if (ownerId) {
+    const otherView = await sb(`post_owners?post_id=eq.${postA}&select=post_id`, {
+      headers: { 'x-owner-id': 'somebody-else-000000000000' },
+    })
+    if (otherView.ok && !otherView.data?.length) ok('换身份串就查不到（行级安全确实生效）')
+    else bad('换身份串还能查到归属，权限没生效', JSON.stringify(otherView.data))
   }
 
   if (SHOT_DIR) {
@@ -400,9 +430,25 @@ try {
   console.log('\n【收尾】清理测试数据')
   for (const id of [postA, postB]) {
     if (!id) continue
-    const del = await sb(`posts?id=eq.${id}`, { method: 'DELETE' })
-    if (del.ok) ok(`测试帖已删除 ${id.slice(0, 8)}…`)
-    else bad(`测试帖没删掉 ${id.slice(0, 8)}…`, `HTTP ${del.status}`)
+
+    // ⚠️ 必须带上浏览器的身份串来删：
+    //    数据库权限收紧之后（posts 的删除只认「本人」或后台特权通道），
+    //    不带 x-owner-id 的裸请求会被行级安全挡掉 ——
+    //    返回 204 看着像成功，实际一行都没删，测试帖就残留在库里了。
+    const del = await sb(`posts?id=eq.${id}`, {
+      method: 'DELETE',
+      headers: ownerId ? { 'x-owner-id': ownerId } : {},
+    })
+
+    // 再查一次确认真的删掉了（不靠状态码，靠事实）
+    const check = await sb(`posts?id=eq.${id}&select=id`)
+    const reallyGone = !check.data?.length
+
+    if (del.ok && reallyGone) ok(`测试帖已删除 ${id.slice(0, 8)}…`)
+    else {
+      bad(`测试帖没删掉 ${id.slice(0, 8)}…`, `HTTP ${del.status}`)
+      console.log('   提示：可以跑 node tools/cleanup-test-posts.mjs 走后台通道清残留')
+    }
   }
 }
 
