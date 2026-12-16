@@ -58,6 +58,13 @@ const MESSAGE =
   '  差异按码点定位，不靠肉眼看 —— PowerShell 控制台默认 GBK，\n' +
   '  直接打印中文会被解码成乱码，容易把「显示坏了」当成「数据坏了」\n' +
   '- 新增 front_end/tools/shot-recover-panel.mjs：找回面板材料截图（用真实演示内容）\n' +
+  '- 新增 tools/check-sql-syntax.mjs：SQL 脚本结构体检\n' +
+  '  去掉注释后查括号配平、$$ 函数体是否成对、策略/函数/授权的数量，\n' +
+  '  以及 drop table / truncate 这类危险语句预警 ——\n' +
+  '  SQL 是整段粘贴执行的，一处语法错整段都跑不起来，这种低级事故要提前挡掉\n' +
+  '- security definer 函数的 search_path 改成 public, extensions：\n' +
+  '  函数里把 search_path 钉死成 public 的话，pgcrypto 的 digest() 可能找不到\n' +
+  '  （Supabase 把它装在 extensions 模式里），报错还落在函数体里，很难联想到\n' +
   '- 演示数据按种子重灌一遍：补回缺失的演示帖与评论，\n' +
   '  举报状态恢复成 1 条已处理 + 3 条待处理，与文档和截图数字一致\n'
 
@@ -148,6 +155,7 @@ const FILES = [
   'tools/check-bundle-strings.mjs',
   'tools/check-closed-loop.mjs',
   'tools/check-live-bundle.mjs',
+  'tools/check-sql-syntax.mjs',
   'tools/build-one-click-sql.mjs',
   'tools/config-back-end-pages.mjs',
   'tools/diagnose-page.mjs',

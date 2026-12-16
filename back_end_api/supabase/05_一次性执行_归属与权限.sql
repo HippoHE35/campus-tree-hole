@@ -53,12 +53,20 @@ alter table public.post_owners enable row level security;
 --        · 归属表里还没有它的记录
 --        · 并且是最近 30 天内发的（限制认领窗口，
 --          免得几年前的旧帖被人翻出来认领删除）
+--
+--    ⚠️ search_path 为什么是「public, extensions」而不是只有 public：
+--       函数里的表名已经全部写成 public.xxx 全限定名，
+--       但 digest() 这类 pgcrypto 的函数在 Supabase 里装在 extensions 模式里。
+--       security definer 函数一旦把 search_path 钉死成 public，
+--       就可能找不到 digest —— 报的是「function digest does not exist」，
+--       报错位置还落在函数体里，很难第一眼联想到是 search_path 的问题。
+--       把 extensions 一并带上，两种装法都覆盖得到。
 create or replace function public.post_is_unclaimed(p_post_id uuid)
 returns boolean
 language sql
 stable
 security definer
-set search_path = public
+set search_path = public, extensions
 as $$
   select exists (
     select 1
@@ -83,7 +91,7 @@ returns boolean
 language sql
 stable
 security definer
-set search_path = public
+set search_path = public, extensions
 as $$
   select exists (
     select 1
@@ -142,7 +150,7 @@ create or replace function public.create_post(
 returns uuid
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, extensions
 as $$
 declare
   v_owner text := coalesce(current_setting('request.headers', true)::json->>'x-owner-id', '');
@@ -201,7 +209,7 @@ returns boolean
 language sql
 stable
 security definer
-set search_path = public
+set search_path = public, extensions
 as $$
   select exists (
     select 1
@@ -223,7 +231,7 @@ returns boolean
 language sql
 stable
 security definer
-set search_path = public
+set search_path = public, extensions
 as $$
   select exists (
     select 1
