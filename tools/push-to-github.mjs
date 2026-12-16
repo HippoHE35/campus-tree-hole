@@ -41,10 +41,17 @@ const MESSAGE =
   '  · post_owners 的 insert 策略加上这个校验 —— 一条帖子只能被认领一次\n' +
   '  · 新增 post_belongs_to(uuid, text)：判定归属，收紧后的删除/修改策略改用它，\n' +
   '    避免「策略里查带 RLS 的表」这种容易出岔子的写法\n' +
-  '- 数据库脚本合并成一份：back_end_api/supabase/05_一次性执行_归属与权限.sql\n' +
-  '  · = 03 建归属表和函数 + 04 收紧写权限，粘贴一次就行\n' +
-  '  · 由 tools/build-one-click-sql.mjs 自动生成，改逻辑改那两份再重新生成，\n' +
-  '    避免手工维护两份内容走样\n' +
+  '- 数据库脚本拆成 4 个独立分段：back_end_api/supabase/parts/\n' +
+  '  · 1-建归属表 / 2-判定函数 / 3-归属表策略与发帖函数 / 4-收紧写权限\n' +
+  '  · 起因：Supabase 的 SQL Editor 把整段脚本当**一个事务**跑，\n' +
+  '    一处语句出错会整体回滚，现象是「跑完了但什么都没变」，\n' +
+  '    根本看不出是哪一行出的问题 —— 分段跑才能定位\n' +
+  '  · 每段末尾带一句中文成功标志，一眼就知道跑到哪儿了\n' +
+  '  · 第 3、4 段开头会重新定义判定函数（幂等），漏跑第 2 段也能独立跑通\n' +
+  '- 合并版 05_一次性执行_归属与权限.sql 改由 tools/build-sql-parts.mjs\n' +
+  '  从那 4 个分段自动生成，不会和分段走样\n' +
+  '  （原 tools/build-one-click-sql.mjs 已移除：它按 03+04 拼接，\n' +
+  '    会覆盖掉分段版，两套生成器并存是隐患）\n' +
   '- 修「找回」面板的状态丢失：列表刷新时整页切骨架屏会把面板卸载掉，\n' +
   '  导致「点了认领却什么都没发生」—— 面板改成常驻，不再跟着刷新卸载\n' +
   '- 发帖 / 编辑 / 删除时同步维护本机档案（内容摘要会跟着编辑更新）\n' +
@@ -107,6 +114,10 @@ const FILES = [
   'back_end_api/supabase/03_post_owner_setup.sql',
   'back_end_api/supabase/04_post_owner_enforce.sql',
   'back_end_api/supabase/05_一次性执行_归属与权限.sql',
+  'back_end_api/supabase/parts/1-建归属表.sql',
+  'back_end_api/supabase/parts/2-判定函数.sql',
+  'back_end_api/supabase/parts/3-归属表策略与发帖函数.sql',
+  'back_end_api/supabase/parts/4-收紧写权限.sql',
   'back_end_api/tools/check-hash.mjs',
   'back_end_api/tools/check-admin-key-hash.mjs',
   'back_end_api/tools/check-online-api.mjs',
@@ -156,7 +167,7 @@ const FILES = [
   'tools/check-closed-loop.mjs',
   'tools/check-live-bundle.mjs',
   'tools/check-sql-syntax.mjs',
-  'tools/build-one-click-sql.mjs',
+  'tools/build-sql-parts.mjs',
   'tools/config-back-end-pages.mjs',
   'tools/diagnose-page.mjs',
   'tools/diff-remote.mjs',

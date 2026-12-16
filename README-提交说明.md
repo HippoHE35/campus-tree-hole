@@ -104,14 +104,21 @@ cd back_end  && npm run build
 | 1 | `schema.sql` | posts / comments / reports 建表 + RLS 策略 + 索引 |
 | 2 | `02_reports_status.sql` | 给 reports 补 `status` / `handled_at` / `handled_by` 字段 |
 | 3 | `storage-bucket.sql` | 创建 Storage 公开桶 `images`（图片上传用） |
-| 4 | **`05_一次性执行_归属与权限.sql`** | **建 `post_owners` 归属表 + 4 个函数 + 收紧写权限**（一次粘贴） |
+| 4 | **`supabase/parts/1~4`** 或 **`05_一次性执行_归属与权限.sql`** | **建 `post_owners` 归属表 + 4 个函数 + 收紧写权限** |
 
 > 第 4 份是后加的「归属与权限」升级，**必须执行** —— 执行之前，
 > 帖子虽然能删（数据库策略还是全开的），但「只能删自己的」这条限制
-> 在数据库层没有强制。执行它只需在 SQL Editor 里整段粘贴一次。
+> 在数据库层没有强制。
 >
-> `05_一次性执行_归属与权限.sql` 由 `tools/build-one-click-sql.mjs`
-> 从 `03_post_owner_setup.sql` + `04_post_owner_enforce.sql` 自动生成，
+> ⚠️ **建议按 `supabase/parts/` 里的 4 个分段逐个跑**：
+> Supabase 的 SQL Editor 是把整段脚本当**一个事务**跑的，
+> 任何一条语句出错，前面建好的东西会一起回滚，
+> 看起来像「什么都没跑」，很难看出是哪一行出的问题。
+> 分成 4 段之后，一段失败只影响这一段，每段末尾还有中文成功标志，
+> 一眼就能知道跑到哪儿了。四段按 1 → 2 → 3 → 4 顺序跑。
+>
+> 想要「一次粘贴」的便利，用 `05_一次性执行_归属与权限.sql` ——
+> 它由 `tools/build-sql-parts.mjs` 从那 4 个分段自动生成，不会走样。
 > 也可以按 03 → 04 分两步执行（效果一样）。
 
 表结构：
