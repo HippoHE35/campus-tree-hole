@@ -104,13 +104,24 @@ cd back_end  && npm run build
 | 1 | `schema.sql` | posts / comments / reports 建表 + RLS 策略 + 索引 |
 | 2 | `02_reports_status.sql` | 给 reports 补 `status` / `handled_at` / `handled_by` 字段 |
 | 3 | `storage-bucket.sql` | 创建 Storage 公开桶 `images`（图片上传用） |
+| 4 | **`05_一次性执行_归属与权限.sql`** | **建 `post_owners` 归属表 + 4 个函数 + 收紧写权限**（一次粘贴） |
+
+> 第 4 份是后加的「归属与权限」升级，**必须执行** —— 执行之前，
+> 帖子虽然能删（数据库策略还是全开的），但「只能删自己的」这条限制
+> 在数据库层没有强制。执行它只需在 SQL Editor 里整段粘贴一次。
+>
+> `05_一次性执行_归属与权限.sql` 由 `tools/build-one-click-sql.mjs`
+> 从 `03_post_owner_setup.sql` + `04_post_owner_enforce.sql` 自动生成，
+> 也可以按 03 → 04 分两步执行（效果一样）。
 
 表结构：
 
 ```sql
-posts    (id uuid PK, content text, image_url text, created_at timestamptz)
-comments (id uuid PK, post_id uuid FK→posts, content text, created_at timestamptz)
-reports  (id uuid PK, post_id uuid FK→posts, reason text, created_at timestamptz)
+posts      (id uuid PK, content text, image_url text, created_at timestamptz)
+comments   (id uuid PK, post_id uuid FK→posts, content text, created_at timestamptz)
+reports    (id uuid PK, post_id uuid FK→posts, reason text, created_at timestamptz,
+            status text, handled_at timestamptz, handled_by text)
+post_owners(post_id uuid PK FK→posts, owner_id text)   -- 归属表：谁发的
 ```
 
 ---
@@ -131,6 +142,12 @@ reports  (id uuid PK, post_id uuid FK→posts, reason text, created_at timestamp
   · 数据库比对一致才放行删除，换个身份串就删不掉别人的帖子
   · 帖子、评论、举报、归属记录由外键 `on delete cascade` 一次清干净
 - **我的树洞**：集中列出这台设备上发过的所有帖子，可逐条删除
+- **找回之前发过的**：认不出来的老帖子也能找回来
+  · 按内容找：输入还记得的关键词，在最近 7 / 30 天的树洞里搜（`ilike` 模糊匹配），勾选后批量认领
+  · 按链接找：粘贴帖子详情页地址直接收进来
+  · 认领有校验：一条帖子只能被认领一次，已经属于别人的认不动（数据库 `post_is_unclaimed` 兜底）
+  · 本机还存一份完整发帖档案（id + 正文摘要 + 发布时间），数据库读不到时也能把内容显示出来
+  · 数据库升级之前认领会先记在本机，升级后「我的树洞」会自动把它补登记上去
 
 **PC 端后台**
 - 管理员登录：口令换取服务端签发的 JWT，token 存 localStorage

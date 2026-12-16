@@ -37,7 +37,12 @@ const EXCLUDE_DIRS = new Set([
 ])
 
 /** 要排除的文件名 */
-const EXCLUDE_FILES = new Set(['package-lock.json', '.DS_Store'])
+const EXCLUDE_FILES = new Set([
+  'package-lock.json',
+  '.DS_Store',
+  // 体检脚本每次跑都会重写的临时报告，不属于源码
+  'demo-integrity.json',
+])
 
 /* ------------------------------- CRC32 ---------------------------------- */
 

@@ -84,7 +84,11 @@
         · 行级安全 RLS：每张表对 select / insert / update / delete 各建一条策略，
           授权给 anon 与 authenticated 角色
         · 图片存储用 Supabase Storage 公开桶 images（JPG/PNG/WebP，≤5MB）
-        · 三个建表脚本全部幂等，可在 SQL Editor 重复执行
+        · 第四张表 post_owners 记录「哪条帖子是谁发的」，配合 4 个数据库函数
+          （create_post / post_is_unclaimed / post_belongs_to / echo_owner_id），
+          把「只能删自己发的树洞」这条权限落到数据库层，而不是只靠前端判断
+        · 建表脚本全部幂等，可在 SQL Editor 重复执行；
+          归属与权限升级合并成 05_一次性执行_归属与权限.sql 一份，粘贴一次即可
   自证：全程没有购买或自建服务器，数据库直接由 Supabase 托管。
 
 【要求 7】网站部署最好直接用 cloudflare，域名直接就有

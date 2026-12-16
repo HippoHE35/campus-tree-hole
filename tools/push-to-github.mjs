@@ -52,7 +52,14 @@ const MESSAGE =
   '  走真实搜索 → 勾选 → 认领 → 进列表 → 删除的完整路径\n' +
   '- 新增 back_end_api/tools/check-admin-key-hash.mjs：\n' +
   '  核对 .env 里的 ADMIN_DELETE_KEY 与 SQL 脚本里写死的哈希是否一致\n' +
-  '  （后台特权通道靠哈希比对，两边对不上后台操作会静默失败）\n'
+  '  （后台特权通道靠哈希比对，两边对不上后台操作会静默失败）\n' +
+  '- 新增 front_end/tools/check-demo-integrity.mjs：演示数据一致性体检\n' +
+  '  逐条比对库里帖子与种子内容，定位缺失 / 多余 / 内容对不上的条目\n' +
+  '  差异按码点定位，不靠肉眼看 —— PowerShell 控制台默认 GBK，\n' +
+  '  直接打印中文会被解码成乱码，容易把「显示坏了」当成「数据坏了」\n' +
+  '- 新增 front_end/tools/shot-recover-panel.mjs：找回面板材料截图（用真实演示内容）\n' +
+  '- 演示数据按种子重灌一遍：补回缺失的演示帖与评论，\n' +
+  '  举报状态恢复成 1 条已处理 + 3 条待处理，与文档和截图数字一致\n'
 
 /**
  * **新增**文件清单（远端仓库里还没有的）
@@ -126,7 +133,9 @@ const FILES = [
   'front_end/tools/diagnose-report-panel.mjs',
   'front_end/tools/diagnose-page.mjs',
   'front_end/tools/demo-content.mjs',
+  'front_end/tools/check-demo-integrity.mjs',
   'front_end/tools/seed-demo.mjs',
+  'front_end/tools/shot-recover-panel.mjs',
   'front_end/tools/screenshot.mjs',
   'front_end/tools/serve-dist.mjs',
   'front_end/tools/test-delete-flow.mjs',
