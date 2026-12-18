@@ -8,6 +8,10 @@ import { spawn } from 'node:child_process'
 import { rm } from 'node:fs/promises'
 import path from 'node:path'
 import { tmpdir } from 'node:os'
+import { readAdminPassword } from '../../tools/lib/credentials.mjs'
+
+/** 后台管理员口令：环境变量 → .admin-password.txt → 开发默认值 */
+const PASSWORD = await readAdminPassword()
 
 const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'
 const PORT = 9400 + Math.floor(Math.random() * 400)
@@ -34,7 +38,7 @@ async function waitForDevTools(retries = 40) {
 const login = await fetch(`${API_BASE}/api/admin/login`, {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ password: 'admin123456' }),
+  body: JSON.stringify({ password: PASSWORD }),
 })
 const token = (await login.json()).data?.token
 

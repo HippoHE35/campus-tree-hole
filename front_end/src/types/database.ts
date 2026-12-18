@@ -18,18 +18,22 @@ export interface Database {
           content: string
           image_url: string | null
           created_at: string
+          /** 软删除标记：不为 null 表示已删除，7 天内可恢复 */
+          deleted_at: string | null
         }
         Insert: {
           id?: string
           content: string
           image_url?: string | null
           created_at?: string
+          deleted_at?: string | null
         }
         Update: {
           id?: string
           content?: string
           image_url?: string | null
           created_at?: string
+          deleted_at?: string | null
         }
         Relationships: []
       }
@@ -122,14 +126,26 @@ export interface Database {
         Row: {
           post_id: string
           owner_id: string
+          /**
+           * 归属是否可信
+           * true  = 发帖当时就登记的（设备记录 + create_post 一起写）
+           * false = 后来「认领」来的
+           *
+           * 不可信的归属只能删除，不能改写正文 ——
+           * 这样即使「认领」被抢注利用，最坏也只是内容暂时消失，
+           * 而不是被别人改写或者永久删除。
+           */
+          trusted: boolean
         }
         Insert: {
           post_id: string
           owner_id: string
+          trusted?: boolean
         }
         Update: {
           post_id?: string
           owner_id?: string
+          trusted?: boolean
         }
         Relationships: [
           {
@@ -158,6 +174,20 @@ export interface Database {
           p_image_url?: string | null
         }
         Returns: string
+      }
+      /**
+       * 改正文：改 content，同时校验归属是否可信
+       * ------------------------------------------------------------------
+       * 匿名角色对 posts.content 这一列的 UPDATE 权限被收走了（列级权限），
+       * 所以改正文只能走这个函数；函数内部再校验「归属必须可信」——
+       * 认领来的归属只能删，不能改别人的正文。
+       */
+      update_post: {
+        Args: {
+          p_post_id: string
+          p_content: string
+        }
+        Returns: boolean
       }
     }
     Enums: { [_ in never]: never }

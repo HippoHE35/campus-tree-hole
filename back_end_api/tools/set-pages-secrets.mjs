@@ -10,39 +10,38 @@
  *   这里用 Node 的 child_process 直接写 stdin，字节完全可控。
  */
 import { spawn } from 'node:child_process'
-import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { loadEnvFiles } from './lib/env.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const API_DIR = path.resolve(__dirname, '..')
 const PROJECT = 'campus-tree-hole-api'
 
-async function readEnvFile(file) {
-  const out = {}
-  try {
-    const text = await readFile(file, 'utf8')
-    for (const line of text.split('\n')) {
-      const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(line)
-      if (m) out[m[1]] = m[2]
-    }
-  } catch {}
-  return out
-}
+/**
+ * 读 .env 与 .dev.vars
+ * ------------------------------------------------------------------
+ * ⚠️ 优先级写死在 tools/lib/env.mjs 里：.env 覆盖 .dev.vars，
+ *    并且两个文件里同一个键值不同时会打冲突警告。
+ *    （之前这里是 .dev.vars 覆盖 .env —— 结果旧哈希被传上了线，
+ *      脚本还打印「已精确上传」，差点没发现线上还在认旧口令。）
+ */
+const { env } = await loadEnvFiles(API_DIR)
 
-const env = {
-  ...(await readEnvFile(path.join(API_DIR, '.env'))),
-  ...(await readEnvFile(path.join(API_DIR, '.dev.vars'))),
-}
-
+/**
+ * 要上传的密钥
+ * ------------------------------------------------------------------
+ * ⚠️ 这里**一个都不能写死兜底**：
+ *   写死了就等于把可用的凭据提交进仓库。
+ *   之前这个文件里硬编码过 JWT 密钥和 admin123456 的口令哈希，
+ *   仓库一旦公开，线上后台就等于对所有人敞开 ——
+ *   哈希虽然推不出明文，但配合弱口令就能被撞出来。
+ *   现在统一：只从 .env / .dev.vars 读，读不到直接报错、不上传。
+ */
 const SECRETS = {
-  SUPABASE_KEY:
-    env.SUPABASE_KEY || 'sb_publishable_kduIZWp0GnOr_3A1Thy95Q_caI3XKlS',
-  JWT_SECRET:
-    env.JWT_SECRET || 'shudong-prod-8f3a9c2e1b7d4f6a0c5e9b2d8f1a4c7e3',
-  ADMIN_PASSWORD_HASH:
-    env.ADMIN_PASSWORD_HASH ||
-    'pbkdf2$100000$nzApMlmTF-nFMp8aWCxXmg$GuY4Xa9qUPjdBiJ_9FJwdserWutU3UUaqIkVk8vorAE',
+  SUPABASE_KEY: env.SUPABASE_KEY || '',
+  JWT_SECRET: env.JWT_SECRET || '',
+  ADMIN_PASSWORD_HASH: env.ADMIN_PASSWORD_HASH || '',
 }
 
 /**
@@ -96,6 +95,12 @@ async function putSecretWithRetry(name, value) {
 }
 
 for (const [name, value] of Object.entries(SECRETS)) {
+  if (!value) {
+    console.error(`❌ .env 里没有 ${name}，拒绝上传（不写死兜底值）`)
+    console.error(`   请在 back_end_api/.env 里补一行 ${name}=...`)
+    process.exit(1)
+  }
+
   const r = await putSecretWithRetry(name, value)
   const ok = /Success/i.test(r.out)
   console.log(`${ok ? '✅' : '❌'} ${name}  (长度 ${value.length})`)

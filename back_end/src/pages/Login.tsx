@@ -14,6 +14,22 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
 
 /**
+ * 是否跑在本机
+ * ------------------------------------------------------------------
+ * 只在本机才显示「开发默认口令」提示。
+ *
+ * 为什么不能一直显示：
+ *   线上后台的口令是自己设的随机串，页面上写着一个用不了的
+ *   `admin123456`，除了误导没有任何作用；
+ *   而如果哪天真有人把线上口令设成了默认值，这行字就等于公开了它。
+ */
+function isLocalhost(): boolean {
+  if (typeof window === 'undefined') return false
+  const host = window.location.hostname
+  return host === 'localhost' || host === '127.0.0.1' || host === '0.0.0.0'
+}
+
+/**
  * 管理员登录页
  */
 export default function Login() {
@@ -88,11 +104,13 @@ export default function Login() {
             </Stack>
           </form>
 
-          <Text size="xs" c="dimmed" ta="center">
-            开发环境默认口令：admin123456
-            <br />
-            （线上请通过环境变量 ADMIN_PASSWORD_HASH 覆盖）
-          </Text>
+          {isLocalhost() ? (
+            <Text size="xs" c="dimmed" ta="center">
+              本地开发默认口令：admin123456
+              <br />
+              （线上由接口层的 ADMIN_PASSWORD_HASH 校验，不存在默认口令）
+            </Text>
+          ) : null}
         </Stack>
       </Card>
     </Center>

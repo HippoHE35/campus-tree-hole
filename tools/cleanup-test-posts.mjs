@@ -17,11 +17,12 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
+import { readAdminPassword } from './lib/credentials.mjs'
 
 const SUPABASE_URL = 'https://nhxgiyxxotcgrdpeiqrl.supabase.co'
 const SUPABASE_KEY = process.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_kduIZWp0GnOr_3A1Thy95Q_caI3XKlS'
 const API = 'https://campus-tree-hole-api.pages.dev'
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin123456'
+const ADMIN_PASSWORD = await readAdminPassword()
 
 /** 只删带这些标记的测试内容 */
 const MARKERS = ['验收', '测试帖', '找回验收', '链接验收', '删除功能验收']

@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ImageUploader } from '@/components/ImageUploader'
 import { PageHeader } from '@/components/PageHeader'
 import { OWNER_ID, rememberMyPost } from '@/lib/owner'
+import { cleanSessionTmp, pathFromUrl, promoteToFinal } from '@/lib/storage'
 import { supabase } from '@/lib/supabaseClient'
 
 /** 正文最大字数 */
@@ -35,6 +36,25 @@ export default function CreatePost() {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  /** 这次上传有没有成功过（用来判断离开页面时要不要清理暂存文件） */
+  const uploadedRef = useRef(false)
+  /** 有没有发布成功（发布成功的图片会转正，不用清理） */
+  const publishedRef = useRef(false)
+
+  /**
+   * 离开页面时清理暂存区
+   * ------------------------------------------------------------------
+   * 用户上传了图但没发布就走了 —— 那份文件留在桶里就是孤儿。
+   * 这里在卸载时把本次会话暂存的文件清掉。
+   */
+  useEffect(() => {
+    return () => {
+      if (uploadedRef.current && !publishedRef.current) {
+        void cleanSessionTmp()
+      }
+    }
+  }, [])
+
   const handleSubmit = async () => {
     const text = content.trim()
 
@@ -64,6 +84,11 @@ export default function CreatePost() {
         // 记下这是本机发的（归属表的降级依据）
         // 连正文和发布时间一起记 —— 「找回之前发过的」要靠这些内容来搜
         rememberMyPost(postId, text)
+        publishedRef.current = true
+
+        // 把暂存区的图片转正到正式目录，再更新帖子里的图片地址
+        await finalizeImage(postId)
+
         // 发布成功 → 跳到新帖子的详情页
         navigate(`/post/${postId}`, { replace: true })
         return
@@ -98,12 +123,35 @@ export default function CreatePost() {
       // 记下这是本机发的 —— 归属表还没建时，靠这个判断「这条是不是我的」
       // 同样把正文记进去，「找回之前发过的」才能按内容搜到它
       rememberMyPost(row.id, text)
+      publishedRef.current = true
+
+      await finalizeImage(row.id)
 
       navigate(`/post/${row.id}`, { replace: true })
     } catch (err) {
       setError(err instanceof Error ? err.message : '发布失败，请重试')
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  /**
+   * 把暂存区的图片转正
+   * ------------------------------------------------------------------
+   * 转正 = 复制到 p/<帖子id>/ 目录，然后删掉暂存区那份。
+   * 转正失败不影响发帖 —— 图先按暂存地址挂着，
+   * 总比发不出去强。
+   */
+  const finalizeImage = async (postId: string) => {
+    if (!imageUrl) return
+    const tmpPath = pathFromUrl(imageUrl)
+    if (!tmpPath) return
+
+    try {
+      const finalUrl = await promoteToFinal(tmpPath, postId)
+      await supabase.from('posts').update({ image_url: finalUrl }).eq('id', postId)
+    } catch (err) {
+      console.warn('[树洞] 图片转正失败，先用暂存地址：', err)
     }
   }
 
@@ -149,7 +197,10 @@ export default function CreatePost() {
         {/* 配图 */}
         <ImageUploader
           imageUrl={imageUrl}
-          onChange={setImageUrl}
+          onChange={(url) => {
+            setImageUrl(url)
+            if (url) uploadedRef.current = true
+          }}
           onUploadingChange={setUploading}
           onError={setError}
         />

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { STORAGE_BUCKET, supabase } from '@/lib/supabaseClient'
+import { pathFromUrl, removeFromTmp, uploadToTmp } from '@/lib/storage'
 
 interface ImageUploaderProps {
   /** 当前图片公开 URL */
@@ -21,8 +21,17 @@ const ACCEPT = 'image/png,image/jpeg,image/webp,image/gif'
 /**
  * 图片上传组件
  * ------------------------------------------------------------------
- * 文件先传到 Supabase Storage 的 images 桶（public 桶），
- * 再用 getPublicUrl 拿到可直接访问的链接写进 posts.image_url。
+ * 文件先传到 Supabase Storage 的 images 桶的**暂存区**（tmp/ 目录），
+ * 发布成功后再由发帖页转正到正式目录（p/）。
+ *
+ * 为什么要有暂存区：
+ *   以前图片直接传到桶根目录，「移除图片」只清表单里的 URL，
+ *   文件还留在桶里 —— 用户放弃发帖，桶里就多一张没人要的图。
+ *   暂存区的文件在发布后会被转正并删掉，取消上传则当场删掉，
+ *   正常流程里就不留孤儿了。
+ *
+ * 暂存区的地址从不出现在任何帖子里，所以「tmp 下的文件谁都能删」
+ * 这条权限是安全的 —— 没人知道那些临时地址。
  */
 export function ImageUploader({
   imageUrl,
@@ -48,18 +57,8 @@ export function ImageUploader({
     onUploadingChange?.(true)
 
     try {
-      // 文件名加时间戳与随机串，避免重名覆盖
-      const ext = (file.name.split('.').pop() || 'jpg').toLowerCase()
-      const path = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`
-
-      const { error: uploadError } = await supabase.storage
-        .from(STORAGE_BUCKET)
-        .upload(path, file, { cacheControl: '3600', upsert: false })
-
-      if (uploadError) throw new Error(uploadError.message)
-
-      const { data } = supabase.storage.from(STORAGE_BUCKET).getPublicUrl(path)
-      onChange(data.publicUrl)
+      const { url } = await uploadToTmp(file)
+      onChange(url)
     } catch (err) {
       const message = err instanceof Error ? err.message : '图片上传失败'
       onError?.(
@@ -72,6 +71,21 @@ export function ImageUploader({
       onUploadingChange?.(false)
       // 清空 input，保证连续选同一张图也能触发 change
       if (inputRef.current) inputRef.current.value = ''
+    }
+  }
+
+  /**
+   * 移除图片
+   * ------------------------------------------------------------------
+   * 不只是把表单里的地址清掉，还要把暂存区里那个文件真的删掉 ——
+   * 否则用户点了「移除」，文件还留在桶里，正是孤儿文件的来源。
+   */
+  const handleRemove = async () => {
+    const path = imageUrl ? pathFromUrl(imageUrl) : null
+    onChange(null)
+    if (path) {
+      // 删不掉也不提示：可能已经删过，或者数据库还没升级（没有删除权限）
+      await removeFromTmp(path)
     }
   }
 
@@ -90,11 +104,17 @@ export function ImageUploader({
 
       {imageUrl ? (
         <div className="relative overflow-hidden rounded-2xl ring-1 ring-black/[0.06]">
-          <img src={imageUrl} alt="已上传的配图" className="max-h-72 w-full bg-paper-raise object-cover" />
+          <img
+            src={imageUrl}
+            alt="已上传的配图"
+            width={600}
+            height={450}
+            className="aspect-[4/3] w-full bg-paper-raise object-cover"
+          />
 
           <button
             type="button"
-            onClick={() => onChange(null)}
+            onClick={() => void handleRemove()}
             aria-label="移除图片"
             className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur transition active:scale-95"
           >

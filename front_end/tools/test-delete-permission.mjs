@@ -12,6 +12,10 @@
  *
  * 全部用完会把测试数据清理干净。
  */
+import { readAdminPassword } from '../../tools/lib/credentials.mjs'
+
+/** 后台管理员口令：环境变量 → .admin-password.txt → 开发默认值 */
+const PASSWORD = await readAdminPassword()
 const SUPABASE_URL = 'https://nhxgiyxxotcgrdpeiqrl.supabase.co'
 const SUPABASE_KEY = 'sb_publishable_kduIZWp0GnOr_3A1Thy95Q_caI3XKlS'
 const API = 'https://campus-tree-hole-api.pages.dev'
@@ -135,7 +139,7 @@ const login = await (
   await fetch(`${API}/api/admin/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ password: 'admin123456' }),
+    body: JSON.stringify({ password: PASSWORD }),
   })
 ).json()
 const token = login.data?.token

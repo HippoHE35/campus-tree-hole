@@ -10,6 +10,10 @@ import { spawn } from 'node:child_process'
 import { rm } from 'node:fs/promises'
 import path from 'node:path'
 import { tmpdir } from 'node:os'
+import { readAdminPassword } from '../../tools/lib/credentials.mjs'
+
+/** 后台管理员口令：环境变量 → .admin-password.txt → 开发默认值 */
+const PASSWORD = await readAdminPassword()
 
 const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'
 const PORT = 9600 + Math.floor(Math.random() * 300)
@@ -95,7 +99,7 @@ try {
       const input = document.querySelector('input[type="password"]')
       if (!input) return 'no-input'
       const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set
-      setter.call(input, 'admin123456')
+      setter.call(input, PASSWORD)
       input.dispatchEvent(new Event('input', { bubbles: true }))
       return 'filled'
     })()

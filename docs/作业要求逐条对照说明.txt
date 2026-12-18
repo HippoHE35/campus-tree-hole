@@ -36,11 +36,13 @@
   状态：✔ 已满足
   对应：back_end/  —— PC 端后台
   说明：React 18 + TypeScript + Vite + Mantine 7 + React Router v6。
-        五个页面：管理员登录、数据看板（4 项指标 + 近 7 天趋势图）、
-        树洞管理（搜索 / 分页 / 删除）、评论管理（搜索 / 分页 / 删除）、
-        举报处理（按状态筛选 / 标记已处理 / 驳回 / 举报成立删除原帖）。
+        六个页面：管理员登录、数据看板（4 项指标 + 近 7 天趋势图）、
+        树洞管理（搜索 / 分页 / 删除 / 已删除筛选 / 恢复）、
+        评论管理（搜索 / 分页 / 删除）、
+        举报处理（按状态筛选 / 标记已处理 / 驳回 / 举报成立删除原帖）、
+        操作日志（后台每一次写操作的留痕，只追加不可改）。
   线上地址：https://campus-tree-hole-admin.pages.dev
-  管理入口：默认口令 admin123456
+  管理入口：管理员口令（口令不公开保存在文档中，明文见 .admin-password.txt）
 
 【要求 3】有后端 api（连接前后台和数据库）
   状态：✔ 已满足
@@ -51,6 +53,10 @@
         PostgREST 客户端。
         鉴权：管理员口令 PBKDF2-SHA256（100000 次迭代）哈希校验，
         成功后签发 HS256 JWT，所有 /api/admin/* 接口强制校验令牌。
+        加固：内存令牌桶限流（登录 5 次/10 分钟、后台写 30 次/分、
+        公开接口 300 次/分）、安全响应头（CSP / HSTS / nosniff /
+        X-Frame-Options / Referrer-Policy / Permissions-Policy）、
+        CORS 白名单（不在名单的来源不给跨域头）、后台写操作全部记审计日志。
         统一响应格式 { data } / { error: { code, message } }。
   线上地址：https://campus-tree-hole-api.pages.dev
   健康检查：https://campus-tree-hole-api.pages.dev/api/health
@@ -80,15 +86,18 @@
   说明：数据库使用 Supabase（PostgreSQL 15）托管服务，
         项目地址 https://nhxgiyxxotcgrdpeiqrl.supabase.co
         · 三张业务表：posts / comments / reports（uuid 主键、外键级联、CHECK 约束）
-        · 索引 6 个（按时间倒序、按外键、按举报状态检索）
+        · 索引 9 个（按时间倒序、按外键、按举报状态、按删除状态检索）
         · 行级安全 RLS：每张表对 select / insert / update / delete 各建一条策略，
           授权给 anon 与 authenticated 角色
-        · 图片存储用 Supabase Storage 公开桶 images（JPG/PNG/WebP，≤5MB）
+        · 图片存储用 Supabase Storage 公开桶 images（JPG/PNG/WebP，≤5MB），
+          另有 tmp/ 暂存区，发帖时转正到 p/ 前缀，避免留下孤儿文件
         · 第四张表 post_owners 记录「哪条帖子是谁发的」，配合 4 个数据库函数
           （create_post / post_is_unclaimed / post_belongs_to / echo_owner_id），
           把「只能删自己发的树洞」这条权限落到数据库层，而不是只靠前端判断
+        · 第五张表 admin_audit_log 记录后台每一次写操作（只追加、不可改）
         · 建表脚本全部幂等，可在 SQL Editor 重复执行；
-          归属与权限升级合并成 05_一次性执行_归属与权限.sql 一份，粘贴一次即可
+          全部升级合并成 00_一次性执行_全量升级.sql 一份，粘贴一次即可
+          （只要补第 6 段的话，用 07_一次性执行_软删除升级.sql）
   自证：全程没有购买或自建服务器，数据库直接由 Supabase 托管。
 
 【要求 7】网站部署最好直接用 cloudflare，域名直接就有

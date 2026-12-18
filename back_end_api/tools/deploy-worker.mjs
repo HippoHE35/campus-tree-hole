@@ -14,52 +14,45 @@
  * 密钥值从 back_end_api/.env 与 .dev.vars 读取，不写死在代码里。
  */
 import { spawn } from 'node:child_process'
-import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { loadEnvFiles } from './lib/env.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const API_DIR = path.resolve(__dirname, '..')
 
 /* --------------------------- 读取 .env --------------------------- */
 
-async function readEnvFile(file) {
-  const out = {}
-  try {
-    const text = await readFile(file, 'utf8')
-    for (const line of text.split('\n')) {
-      const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/.exec(line)
-      if (!m) continue
-      let value = m[2].trim()
-      if (
-        (value.startsWith('"') && value.endsWith('"')) ||
-        (value.startsWith("'") && value.endsWith("'"))
-      ) {
-        value = value.slice(1, -1)
-      }
-      out[m[1]] = value
-    }
-  } catch {
-    /* 文件不存在就跳过 */
-  }
-  return out
-}
+/**
+ * 读 .env 与 .dev.vars
+ * ------------------------------------------------------------------
+ * ⚠️ 优先级写死在 tools/lib/env.mjs 里：.env 覆盖 .dev.vars，
+ *    并且两个文件里同一个键值不同时会打冲突警告。
+ *    （之前这里是 .dev.vars 覆盖 .env —— 结果旧哈希被传上了线。）
+ */
+const { env } = await loadEnvFiles(API_DIR)
 
-const env = {
-  ...(await readEnvFile(path.join(API_DIR, '.env'))),
-  ...(await readEnvFile(path.join(API_DIR, '.dev.vars'))),
-}
-
-/** 要写入 Workers Secrets 的三个值 */
+/**
+ * 要写入 Workers Secrets 的三个值
+ * ------------------------------------------------------------------
+ * ⚠️ 一个都不能写死兜底：
+ *   这里以前硬编码着线上 JWT 密钥和口令哈希，等于把后台钥匙挂在门上。
+ *   仓库是公开的 → 任何人都能伪造管理员令牌 / 撞出口令。
+ *   现在统一：只从 .env / .dev.vars 读，读不到就报错、不部署。
+ */
 const SECRETS = {
-  SUPABASE_KEY:
-    env.SUPABASE_KEY || 'sb_publishable_kduIZWp0GnOr_3A1Thy95Q_caI3XKlS',
-  JWT_SECRET:
-    env.JWT_SECRET ||
-    'shudong-prod-8f3a9c2e1b7d4f6a0c5e9b2d8f1a4c7e3',
-  ADMIN_PASSWORD_HASH:
-    env.ADMIN_PASSWORD_HASH ||
-    'pbkdf2$100000$nzApMlmTF-nFMp8aWCxXmg$GuY4Xa9qUPjdBiJ_9FJwdserWutU3UUaqIkVk8vorAE',
+  SUPABASE_KEY: env.SUPABASE_KEY || '',
+  JWT_SECRET: env.JWT_SECRET || '',
+  ADMIN_PASSWORD_HASH: env.ADMIN_PASSWORD_HASH || '',
+}
+
+/** 缺任何一个密钥就直接停 —— 半套密钥部署上去比不部署更危险 */
+for (const [name, value] of Object.entries(SECRETS)) {
+  if (!value) {
+    console.error(`❌ .env 里没有 ${name}，拒绝部署（不写死兜底值）`)
+    console.error(`   请在 back_end_api/.env 里补一行 ${name}=...`)
+    process.exit(1)
+  }
 }
 
 /* --------------------------- 执行 wrangler --------------------------- */

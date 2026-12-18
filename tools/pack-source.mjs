@@ -42,6 +42,10 @@ const EXCLUDE_FILES = new Set([
   '.DS_Store',
   // 体检脚本每次跑都会重写的临时报告，不属于源码
   'demo-integrity.json',
+  // 后台口令明文 —— 绝对不能进源码包
+  '.admin-password.txt',
+  // GitHub 令牌的明文 dump
+  '-token.bin',
 ])
 
 /* ------------------------------- CRC32 ---------------------------------- */

@@ -14,8 +14,9 @@
  *
  * ⚠️ 脚本结束前会把被改动的举报恢复成原状态，不污染线上演示数据。
  */
+import { readAdminPassword } from '../../tools/lib/credentials.mjs'
 const API = process.env.API_BASE || 'https://campus-tree-hole-api.pages.dev'
-const PASSWORD = process.env.ADMIN_PASSWORD || 'admin123456'
+const PASSWORD = await readAdminPassword()
 
 let pass = 0
 let fail = 0

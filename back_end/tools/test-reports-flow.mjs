@@ -18,12 +18,13 @@ import { spawn } from 'node:child_process'
 import { rm } from 'node:fs/promises'
 import path from 'node:path'
 import { tmpdir } from 'node:os'
+import { readAdminPassword } from '../../tools/lib/credentials.mjs'
 
 const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'
 const PORT = 9600 + Math.floor(Math.random() * 300)
 const USER_DATA_DIR = path.join(tmpdir(), `campus-treehole-edge-${process.pid}`)
 const BASE = (process.argv[2] || 'https://campus-tree-hole-admin.pages.dev').replace(/\/$/, '')
-const PASSWORD = process.argv[3] || 'admin123456'
+const PASSWORD = process.argv[3] || (await readAdminPassword())
 
 /**
  * 接口层地址
@@ -187,7 +188,7 @@ async function apiReports(status = 'all') {
   const loginRes = await fetchRetry(`${API}/api/admin/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ password: 'admin123456' }),
+    body: JSON.stringify({ password: PASSWORD }),
   })
   const login = await loginRes.json()
   const res = await fetchRetry(`${API}/api/admin/reports?status=${status}&size=100`, {

@@ -18,6 +18,7 @@ const NAV_ITEMS = [
   { to: '/posts', label: '树洞管理', icon: '🌳', end: false },
   { to: '/comments', label: '评论管理', icon: '💬', end: false },
   { to: '/reports', label: '举报处理', icon: '🚩', end: false },
+  { to: '/audit', label: '操作日志', icon: '📝', end: false },
 ]
 
 /**

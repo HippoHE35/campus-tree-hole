@@ -7,6 +7,10 @@
  * 从「已处理」退回「待处理」时旧的 handled_at 会留在库里，
  * 导致一条 status=open 的举报却带着处理时间，语义自相矛盾。
  */
+import { readAdminPassword } from '../../tools/lib/credentials.mjs'
+
+/** 后台管理员口令：环境变量 → .admin-password.txt → 开发默认值 */
+const PASSWORD = await readAdminPassword()
 const API = 'https://campus-tree-hole-api.pages.dev'
 
 let fail = 0
@@ -19,7 +23,7 @@ const login = await (
   await fetch(`${API}/api/admin/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ password: 'admin123456' }),
+    body: JSON.stringify({ password: PASSWORD }),
   })
 ).json()
 const token = login.data.token

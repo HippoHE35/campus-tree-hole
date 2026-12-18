@@ -5,6 +5,8 @@ import { PageHeader } from '@/components/PageHeader'
 import { RecoverPostsPanel } from '@/components/RecoverPostsPanel'
 import { ErrorState } from '@/components/States'
 import { OWNER_ID, loadMyPostRecords } from '@/lib/owner'
+import { restorePost } from '@/lib/postActions'
+import { queryPostsByIds } from '@/lib/postQueries'
 import { supabase } from '@/lib/supabaseClient'
 import type { Post } from '@/types'
 import { toPost } from '@/utils/mappers'
@@ -22,6 +24,9 @@ import { formatFullTime } from '@/utils/time'
  *      或者从别的设备「找回」之后登记进来的。
  *   3) 上面两者的 id 拿去 posts 表里取正文，按时间倒序。
  *
+ * 删除是**软删除**：帖子从广场消失，但数据还在，
+ * 7 天内可以在下面的「最近删除」里恢复。
+ *
  * 「找回来」入口（RecoverPostsPanel）解决的是这两种情况：
  *   · 帖子发在带这个功能上线之前，没被记进本机档案
  *   · 换了设备 / 清了缓存，本机档案没了
@@ -31,6 +36,9 @@ import { formatFullTime } from '@/utils/time'
 /** 本机档案最多补登记多少条（防止一次刷太多请求） */
 const MAX_BACKFILL = 20
 
+/** 软删除的保留期（天）—— 与数据库的 post_can_restore 保持一致 */
+const RESTORE_WINDOW_DAYS = 7
+
 export default function MyPosts() {
   const navigate = useNavigate()
 
@@ -38,6 +46,10 @@ export default function MyPosts() {
   const [myPostIds, setMyPostIds] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+
+  /** 恢复操作的状态 */
+  const [restoringId, setRestoringId] = useState<string | null>(null)
+  const [restoreMsg, setRestoreMsg] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -88,11 +100,9 @@ export default function MyPosts() {
     }
 
     // 第二步：取正文，按时间倒序
-    const { data: rows, error: postsError } = await supabase
-      .from('posts')
-      .select('id, content, image_url, created_at')
-      .in('id', ids)
-      .order('created_at', { ascending: false })
+    // deleted_at 一并取出来 —— 软删除的帖子本人仍然看得见（好恢复）
+    // 查询走 postQueries：数据库还没升级（没有 deleted_at 列）时自动降级
+    const { data: rows, error: postsError } = await queryPostsByIds(ids)
 
     if (postsError) {
       // 数据库读不到帖子时，至少还能把本机档案里的内容显示出来
@@ -104,6 +114,7 @@ export default function MyPosts() {
           content: record.content,
           imageUrl: null,
           createdAt: record.createdAt,
+          deletedAt: null,
         }))
 
       if (fallback.length > 0) {
@@ -135,6 +146,30 @@ export default function MyPosts() {
     setMyPostIds((list) => list.filter((id) => id !== postId))
   }, [])
 
+  /** 恢复一条被软删除的树洞 */
+  const handleRestore = useCallback(
+    async (postId: string) => {
+      if (restoringId) return
+      setRestoringId(postId)
+      setRestoreMsg(null)
+
+      try {
+        await restorePost(postId)
+        setRestoreMsg('已经恢复，这条树洞重新回到广场了')
+        await load()
+      } catch (err) {
+        setRestoreMsg(err instanceof Error ? err.message : '恢复失败，请重试')
+      } finally {
+        setRestoringId(null)
+      }
+    },
+    [load, restoringId],
+  )
+
+  /** 分成「还在的」和「最近删除的」两段 */
+  const active = posts.filter((post) => !post.deletedAt)
+  const removed = posts.filter((post) => post.deletedAt)
+
   return (
     <div className="min-h-dvh pb-24">
       <PageHeader
@@ -159,9 +194,9 @@ export default function MyPosts() {
           </div>
         ) : error ? (
           <ErrorState message={error} onRetry={() => void load()} />
-        ) : posts.length > 0 ? (
+        ) : active.length > 0 ? (
           <ul className="space-y-3">
-            {posts.map((post) => (
+            {active.map((post) => (
               <li
                 key={post.id}
                 className="rounded-2xl bg-paper-card p-4 shadow-card ring-1 ring-black/[0.04]"
@@ -175,7 +210,9 @@ export default function MyPosts() {
                     <img
                       src={post.imageUrl}
                       alt="帖子配图"
-                      className="mt-3 w-full rounded-xl bg-paper-raise object-cover"
+                      width={600}
+                      height={450}
+                      className="mt-3 aspect-[4/3] w-full rounded-xl bg-paper-raise object-cover"
                     />
                   ) : null}
                 </Link>
@@ -212,6 +249,49 @@ export default function MyPosts() {
             </button>
           </div>
         )}
+
+        {/* 最近删除：软删除的树洞躺在这儿，7 天内可以恢复 */}
+        {removed.length > 0 ? (
+          <section className="mt-6">
+            <h2 className="mb-2 px-1 text-[13px] font-medium text-ink-soft">
+              最近删除
+              <span className="ml-1.5 text-[11px] font-normal text-ink-faint">
+                {RESTORE_WINDOW_DAYS} 天内可以恢复
+              </span>
+            </h2>
+
+            {restoreMsg ? (
+              <p className="mb-2 px-1 text-[11px] leading-5 text-sage-deep">{restoreMsg}</p>
+            ) : null}
+
+            <ul className="space-y-2">
+              {removed.map((post) => (
+                <li
+                  key={post.id}
+                  className="rounded-2xl bg-paper-raise/50 p-4 ring-1 ring-black/[0.04]"
+                >
+                  <p className="whitespace-pre-wrap break-words text-[13px] leading-6 text-ink-faint line-through decoration-black/20">
+                    {post.content}
+                  </p>
+
+                  <div className="mt-2.5 flex items-center justify-between gap-3">
+                    <p className="text-[11px] text-ink-faint/80">
+                      {formatFullTime(post.deletedAt || post.createdAt)} 删除
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => void handleRestore(post.id)}
+                      disabled={restoringId === post.id}
+                      className="rounded-full bg-sage/12 px-3 py-1 text-[11px] font-medium text-sage-deep transition active:scale-[0.98] disabled:opacity-50"
+                    >
+                      {restoringId === post.id ? '恢复中' : '恢复'}
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
 
         {/*
           找回入口：把之前发的、或者换了设备之后认不出来的帖子收回来。

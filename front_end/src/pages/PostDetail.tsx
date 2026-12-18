@@ -9,6 +9,8 @@ import { ReportButton } from '@/components/ReportButton'
 import { ErrorState } from '@/components/States'
 import { useComments } from '@/hooks/useComments'
 import { usePostOwnership } from '@/hooks/usePostOwnership'
+import { restorePost } from '@/lib/postActions'
+import { queryPostById } from '@/lib/postQueries'
 import { supabase } from '@/lib/supabaseClient'
 import type { Post } from '@/types'
 import { toPost } from '@/utils/mappers'
@@ -18,6 +20,10 @@ import { formatFullTime } from '@/utils/time'
  * 帖子详情页
  * ------------------------------------------------------------------
  * 完整正文 + 评论区 + 底部固定评论输入框
+ *
+ * 软删除的帖子本人仍然打得开（数据库的读取策略给了本人一条通道），
+ * 这时候页面要明确显示「已删除」并提供恢复入口 ——
+ * 而不是让用户面对一个空白的、看起来像加载失败的页面。
  */
 export default function PostDetail() {
   const { id } = useParams<{ id: string }>()
@@ -28,10 +34,14 @@ export default function PostDetail() {
   const [error, setError] = useState<string | null>(null)
   const [sendError, setSendError] = useState<string | null>(null)
 
+  /** 恢复操作 */
+  const [restoring, setRestoring] = useState(false)
+  const [restoreMsg, setRestoreMsg] = useState<string | null>(null)
+
   const { comments, loading: commentsLoading, reload } = useComments(id)
 
-  /** 这条帖子是不是本机发的（决定要不要显示删除入口） */
-  const isMine = usePostOwnership(id)
+  /** 这条帖子和本机的关系（决定要不要显示编辑 / 删除入口） */
+  const { owned, trusted } = usePostOwnership(id)
 
   /** 加载帖子详情 */
   const loadPost = useCallback(async () => {
@@ -40,11 +50,7 @@ export default function PostDetail() {
     setLoading(true)
     setError(null)
 
-    const { data, error: queryError } = await supabase
-      .from('posts')
-      .select('id, content, image_url, created_at')
-      .eq('id', id)
-      .maybeSingle()
+    const { data, error: queryError } = await queryPostById(id)
 
     if (queryError) {
       setError(queryError.message)
@@ -60,23 +66,42 @@ export default function PostDetail() {
   }, [loadPost])
 
   /** 发送评论 */
-  const handleComment = async (content: string) => {
-    if (!id) return
+  const handleComment = useCallback(
+    async (content: string) => {
+      if (!id) return
+      setSendError(null)
 
-    setSendError(null)
+      const { error: insertError } = await supabase
+        .from('comments')
+        .insert({ post_id: id, content })
 
-    const { error: insertError } = await supabase
-      .from('comments')
-      .insert({ post_id: id, content })
+      if (insertError) {
+        setSendError(insertError.message)
+        // 抛出去让输入框保留已输入的内容
+        throw new Error(insertError.message)
+      }
 
-    if (insertError) {
-      setSendError(insertError.message)
-      // 抛出去让输入框保留已输入的内容
-      throw new Error(insertError.message)
+      await reload()
+    },
+    [id, reload],
+  )
+
+  /** 恢复被软删除的树洞 */
+  const handleRestore = useCallback(async () => {
+    if (!id || restoring) return
+    setRestoring(true)
+    setRestoreMsg(null)
+
+    try {
+      await restorePost(id)
+      setRestoreMsg('已经恢复，这条树洞重新回到广场了')
+      await loadPost()
+    } catch (err) {
+      setRestoreMsg(err instanceof Error ? err.message : '恢复失败，请重试')
+    } finally {
+      setRestoring(false)
     }
-
-    await reload()
-  }
+  }, [id, loadPost, restoring])
 
   if (loading) {
     return (
@@ -110,6 +135,42 @@ export default function PostDetail() {
     )
   }
 
+  // 已软删除：给本人一个恢复入口，别让页面看起来像坏了
+  if (post.deletedAt) {
+    return (
+      <div className="min-h-dvh pb-24">
+        <PageHeader title="树洞" />
+
+        <main className="mx-auto max-w-md px-4 pt-4">
+          <div className="rounded-2xl bg-paper-card p-5 shadow-card ring-1 ring-black/[0.04]">
+            <p className="text-[13px] text-ink-faint">这条树洞已被删除</p>
+            <p className="mt-3 whitespace-pre-wrap break-words font-serif text-[15px] leading-7 text-ink/50 line-through decoration-black/15">
+              {post.content}
+            </p>
+            <p className="mt-3 text-[11px] leading-5 text-ink-faint">
+              删除于 {formatFullTime(post.deletedAt)}，7 天内可以恢复。
+            </p>
+
+            {restoreMsg ? (
+              <p className="mt-3 rounded-xl bg-paper-soft/70 px-3 py-2.5 text-xs leading-5 text-sage-deep">
+                {restoreMsg}
+              </p>
+            ) : null}
+
+            <button
+              type="button"
+              onClick={() => void handleRestore()}
+              disabled={restoring}
+              className="mt-4 w-full rounded-2xl bg-sage py-3 text-sm font-medium text-white shadow-glow transition active:scale-[0.98] disabled:bg-black/[0.06] disabled:text-ink-faint"
+            >
+              {restoring ? '恢复中…' : '恢复这条树洞'}
+            </button>
+          </div>
+        </main>
+      </div>
+    )
+  }
+
   return (
     <div className="min-h-dvh pb-28">
       <PageHeader title="树洞" />
@@ -118,11 +179,12 @@ export default function PostDetail() {
         {/* 正文卡片 */}
         <article className="animate-fade-up rounded-2xl bg-paper-card p-5 shadow-card ring-1 ring-black/[0.04]">
           {/* 右上角操作菜单：编辑 / 删除（只有自己发的帖子才显示） */}
-          {isMine ? (
+          {owned ? (
             <div className="mb-1 flex justify-end">
               <PostActionsMenu
                 postId={post.id}
                 content={post.content}
+                canEdit={trusted}
                 onDeleted={() => navigate('/', { replace: true })}
                 onUpdated={(text) => setPost((p) => (p ? { ...p, content: text } : p))}
               />
@@ -137,7 +199,11 @@ export default function PostDetail() {
             <img
               src={post.imageUrl}
               alt="帖子配图"
-              className="mt-4 w-full rounded-xl bg-paper-raise object-cover"
+              width={600}
+              height={450}
+              loading="lazy"
+              decoding="async"
+              className="mt-4 aspect-[4/3] w-full rounded-xl bg-paper-raise object-cover"
             />
           ) : null}
 
@@ -147,7 +213,7 @@ export default function PostDetail() {
             </p>
             <div className="flex items-center gap-3">
               {/* 删除入口只在自己发的帖子上出现 */}
-              {isMine ? (
+              {owned ? (
                 <DeletePostButton
                   postId={post.id}
                   onDeleted={() => navigate('/', { replace: true })}

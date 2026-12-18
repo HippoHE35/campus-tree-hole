@@ -11,12 +11,39 @@
  * 按 Ctrl+C 一次性关闭全部。
  */
 import { spawn } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const IS_WINDOWS = process.platform === 'win32'
 const NPM = IS_WINDOWS ? 'npm.cmd' : 'npm'
+
+/**
+ * 读本机保存的后台口令（明文只在你自己电脑上，不进仓库）
+ * ------------------------------------------------------------------
+ * 读不到就退回本地开发默认值 —— 那个值本来就写在
+ * back_end_api/src/config.js 里，是公开的开发默认值。
+ *
+ * ⚠️ 这里必须自己处理「口令：xxx」的旧格式和 BOM：
+ *    文件里多一行说明或多三个不可见字符，
+ *    登录就会莫名其妙地失败。
+ */
+function readLocalAdminPassword() {
+  try {
+    const raw = readFileSync(
+      path.join(__dirname, 'back_end_api', '.admin-password.txt'),
+      'utf8',
+    )
+    const text = raw.replace(/^\uFEFF/, '').trim()
+    const labelled = /^口令[：:]\s*(.+)$/m.exec(text)
+    const value = (labelled ? labelled[1] : text.split(/\r?\n/)[0]).trim()
+    if (value) return { text: value, fromFile: true }
+  } catch {
+    /* 文件不存在 = 还没在本机生成过口令 */
+  }
+  return { text: 'admin123456（本地开发默认值）', fromFile: false }
+}
 
 /** 颜色 */
 const COLOR = {
@@ -96,6 +123,8 @@ for (const service of SERVICES) {
   })
 }
 
+const adminPassword = readLocalAdminPassword()
+
 console.log(`
 ${COLOR.dim}────────────────────────────────────────────${COLOR.reset}
   树洞已启动
@@ -104,7 +133,7 @@ ${COLOR.dim}──────────────────────�
   ${COLOR.front}手机端前台 front_end${COLOR.reset}  http://127.0.0.1:8100
   ${COLOR.back}PC 端后台 back_end${COLOR.reset}   http://127.0.0.1:5100
 
-  后台默认口令：admin123456
+  后台口令：${adminPassword.text}
   ${COLOR.dim}按 Ctrl+C 关闭全部服务${COLOR.reset}
 `)
 

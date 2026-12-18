@@ -60,7 +60,7 @@ node tools/check-closed-loop.mjs    :: 前后台闭环验收（前台发→后�
 ## 提交作业前对照
 
 - [ ] `https://campus-tree-hole.pages.dev` 能打开，帖子列表有内容
-- [ ] `https://campus-tree-hole-admin.pages.dev` 能打开，能用 `admin123456` 登录且看板有数据
+- [ ] `https://campus-tree-hole-admin.pages.dev` 能打开，能用你自己设置的口令登录且看板有数据
 - [ ] `https://campus-tree-hole-api.pages.dev/api/health` 返回 `{"data":{"ok":true,...}}`
 - [ ] 域名说明文档是 **txt 或 pdf**（不是 Word），见 `docs/域名说明文档.txt`
 - [ ] 源码压缩包里 **front_end / back_end / back_end_api 三个目录都在**

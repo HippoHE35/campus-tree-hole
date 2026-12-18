@@ -14,11 +14,12 @@
  *
  * 测试数据用完即删，不会污染演示数据。
  */
+import { readAdminPassword } from './lib/credentials.mjs'
 const FRONT = process.argv[2] || 'https://campus-tree-hole.pages.dev'
 const API = (process.argv[3] || 'https://campus-tree-hole-api.pages.dev').replace(/\/$/, '')
 const SB_URL = 'https://nhxgiyxxotcgrdpeiqrl.supabase.co'
 const SB_KEY = 'sb_publishable_kduIZWp0GnOr_3A1Thy95Q_caI3XKlS'
-const PASSWORD = process.argv[4] || 'admin123456'
+const PASSWORD = process.argv[4] || (await readAdminPassword())
 
 const MARK = '【闭环验收测试帖】'
 let pass = 0

@@ -3,6 +3,7 @@ import { AdminLayout } from '@/components/AdminLayout'
 import { ApiConfigError } from '@/components/ApiConfigError'
 import { RequireAuth } from '@/components/RequireAuth'
 import { isApiConfigured } from '@/lib/api'
+import AuditLog from '@/pages/AuditLog'
 import CommentsManage from '@/pages/CommentsManage'
 import Dashboard from '@/pages/Dashboard'
 import Login from '@/pages/Login'
@@ -16,6 +17,7 @@ import ReportsManage from '@/pages/ReportsManage'
  *   /posts           树洞管理
  *   /comments        评论管理
  *   /reports         举报处理
+ *   /audit           操作日志（后台每一次写操作的留痕）
  */
 export default function App() {
   const location = useLocation()
@@ -41,6 +43,7 @@ export default function App() {
         <Route path="/posts" element={<PostsManage />} />
         <Route path="/comments" element={<CommentsManage />} />
         <Route path="/reports" element={<ReportsManage />} />
+        <Route path="/audit" element={<AuditLog />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />

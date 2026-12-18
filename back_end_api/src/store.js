@@ -55,8 +55,14 @@ export function createStore(config) {
 
   /**
    * 统计行数
+   *
+   * 用 count 查询而不是「拉一堆行回来自己数」——
+   * content-range 响应头里直接带总数，只取 1 行就够了。
+   *
    * @param {string} table
    * @param {Record<string,string>} [filters] PostgREST 过滤条件，如 { status: 'eq.open' }
+   * @returns {Promise<{ count: number, degraded: boolean }>}
+   *   degraded = true 表示某个过滤字段在库里不存在（老库没加列），已降级成不过滤
    */
   async function count(table, filters = {}) {
     const base = { select: 'id', limit: 1 }
@@ -64,9 +70,11 @@ export function createStore(config) {
     let result = await db.request(table, { method: 'GET', query: { ...base, ...filters } })
 
     // 列不存在（例如 reports.status 还没加）→ 去掉该过滤条件重试
+    let degraded = false
     if (result.error) {
       const missing = /column\s+\S+\.(\w+)\s+does not exist/i.exec(result.error.message)
       if (missing && filters[missing[1]]) {
+        degraded = true
         const relaxed = { ...filters }
         delete relaxed[missing[1]]
         result = await db.request(table, { method: 'GET', query: { ...base, ...relaxed } })
@@ -74,17 +82,23 @@ export function createStore(config) {
     }
 
     if (result.error) throw new Error(result.error.message)
-    return result.count ?? 0
+    return { count: result.count ?? 0, degraded }
   }
 
   /* -------------------------------- 趋势图 -------------------------------- */
 
   /**
-   * 近 N 天每日发帖 / 评论数
+   * 近 N 天每日发帖 / 评论数 + 总数
    *
    * 性能取舍：这里不逐天发 count 查询（7 天就是 14 个请求，实测要 4~5 秒），
    * 而是每张表只拉一次 created_at，在内存里按天聚合。
-   * 本项目的帖子量级（几千条以内）完全撑得住，耗时降到 1 秒以内。
+   *
+   * ⚠️ 之前这里是「拉最近 5000 条 created_at，再在内存里分桶」。
+   *    那是**全表**扫描 —— 数据涨到几千条之后，
+   *    每次打开看板都要传几 MB 的时间戳回来，白白浪费。
+   *    现在改成：查询本身就带上时间范围过滤
+   *    （created_at >= N 天前），只拉趋势窗口内的数据。
+   *    总数改用 count 查询单独拿（content-range 里直接带总数）。
    *
    * @param {number} days 天数
    */
@@ -106,11 +120,25 @@ export function createStore(config) {
       })
     }
 
-    const [postRows, commentRows] = await Promise.all([
-      db.select('posts', { select: 'created_at', order: 'created_at.desc', limit: 5000 }),
-      db.select('comments', { select: 'created_at', order: 'created_at.desc', limit: 5000 }),
-    ])
+    // 趋势窗口的起点：最早那个桶的零点
+    const since = new Date(buckets[0].start).toISOString()
 
+    const [postRows, commentRows, totalPosts, totalComments] = await Promise.all([
+      db.select('posts', {
+        select: 'created_at',
+        created_at: `gte.${since}`,
+        order: 'created_at.desc',
+        limit: 5000,
+      }),
+      db.select('comments', {
+        select: 'created_at',
+        created_at: `gte.${since}`,
+        order: 'created_at.desc',
+        limit: 5000,
+      }),
+      count('posts'),
+      count('comments'),
+    ])
     /** 把时间戳落到对应的日期桶里 */
     const fill = (rows, key) => {
       for (const row of rows || []) {
@@ -129,10 +157,11 @@ export function createStore(config) {
 
     return {
       trend: buckets.map(({ date, posts, comments }) => ({ date, posts, comments })),
-      // content-range 里带的是整表总数，正好当总数用，省掉额外的 count 查询
+      // 总数单独用 count 查 —— count 查询只取 1 行，
+      // 但 content-range 头里带的是整表总数。
       totals: {
-        posts: postRows.count ?? (postRows.data || []).length,
-        comments: commentRows.count ?? (commentRows.data || []).length,
+        posts: totalPosts.count,
+        comments: totalComments.count,
       },
     }
   }
@@ -140,45 +169,89 @@ export function createStore(config) {
   /**
    * 举报汇总：总数 + 待处理数
    * reports 表还没加 status 列时，全部视为待处理
+   *
+   * ⚠️ 之前是「拉 5000 条 status 回来在内存里数」——
+   *    同样是全表扫描。改成两次 count 查询：
+   *    一次总数，一次「status = open」的数。
    */
   async function reportsSummary() {
-    let result = await db.select('reports', { select: 'status', limit: 5000 })
-    let degraded = false
+    // 带 status 过滤的 count（status 列不存在时 count() 会自动降级并置 degraded）
+    const openResult = await count('reports', { status: 'eq.open' })
+    const totalResult = await count('reports')
 
-    if (result.error) {
-      degraded = true
-      result = await db.select('reports', { select: 'id', limit: 5000 })
-      if (result.error) throw new Error(result.error.message)
+    return {
+      total: totalResult.count,
+      open: openResult.count,
+      degraded: openResult.degraded || totalResult.degraded,
     }
-
-    const rows = result.data || []
-    const total = result.count ?? rows.length
-    const open = degraded
-      ? total
-      : rows.filter((row) => (row.status || 'open') === 'open').length
-
-    return { total, open, degraded }
   }
 
   /* ------------------------------- 树洞管理 ------------------------------- */
 
   /**
    * 分页查询树洞
+   *
+   * ⚠️ 软删除之后，后台要能看到「已删除」的帖子（才能恢复），
+   *    所以查询一律带上 adminHeaders ——
+   *    posts 的读取策略在匿名身份下会过滤掉 deleted_at is not null 的行，
+   *    只有走后台特权通道才看得见全量。
+   *
+   * ⚠️ 老库降级：
+   *    第 6 段升级脚本还没在数据库上执行时，posts 表里**没有 deleted_at 列**。
+   *    这时候 select 里带 deleted_at 会让 PostgREST 直接报错（400），
+   *    后台「树洞管理」整页挂掉 —— 这是不可接受的。
+   *    所以：正常路径和降级路径的 select 分开两份，
+   *    第一次查报错就自动换成老字段重查一次，并把 degraded 标记传给前端。
+   *
+   * @param {{ page?: number, size?: number, keyword?: string, status?: string }} options
+   *   status: 'active'（默认，只看在用的）| 'deleted'（只看已删的）| 'all'
    */
-  async function listPosts({ page = 1, size = 20, keyword = '' } = {}) {
+  async function listPosts({ page = 1, size = 20, keyword = '', status = 'active' } = {}) {
     const from = (page - 1) * size
-    const query = {
-      select: 'id, content, image_url, created_at',
-      order: 'created_at.desc',
-      // PostgREST 的分页用 limit / offset 查询参数
-      limit: size,
-      offset: from,
+
+    /** 正常路径：带 deleted_at */
+    const buildQuery = (withDeletedAt) => {
+      const query = {
+        select: withDeletedAt
+          ? 'id, content, image_url, created_at, deleted_at'
+          : 'id, content, image_url, created_at',
+        order: 'created_at.desc',
+        limit: size,
+        offset: from,
+      }
+
+      // 按删除状态过滤（老库没有这一列，就不加这个条件）
+      if (withDeletedAt) {
+        //   is.null   → 只看没删的
+        //   not.is.null → 只看删掉的
+        //   想要全部就别加这个条件
+        if (status === 'active') query.deleted_at = 'is.null'
+        else if (status === 'deleted') query.deleted_at = 'not.is.null'
+      }
+
+      const like = likeFilter(keyword)
+      if (like) query.content = like
+
+      return query
     }
 
-    const like = likeFilter(keyword)
-    if (like) query.content = like
+    let result = await db.request('posts', {
+      method: 'GET',
+      query: buildQuery(true),
+      headers: adminHeaders,
+    })
 
-    const result = await db.select('posts', query)
+    // 降级：字段不存在导致的报错 → 换老字段重查
+    let degraded = false
+    if (result.error && isMissingColumn(result.error)) {
+      degraded = true
+      result = await db.request('posts', {
+        method: 'GET',
+        query: buildQuery(false),
+        headers: adminHeaders,
+      })
+    }
+
     if (result.error) throw new Error(result.error.message)
 
     const items = result.data || []
@@ -193,21 +266,46 @@ export function createStore(config) {
         content: row.content,
         imageUrl: row.image_url,
         createdAt: row.created_at,
+        deletedAt: row.deleted_at || null,
         reportCount: reportMap[row.id] || 0,
       })),
       total,
       page,
       size,
       hasMore: from + items.length < total,
+      degraded,
+      notice: degraded
+        ? '数据库还没有执行第 6 段升级脚本，软删除功能暂不可用'
+        : undefined,
     }
+  }
+
+  /**
+   * 判断报错是不是「列不存在」
+   * ------------------------------------------------------------------
+   * PostgREST 缺列时的报错长这样：
+   *   {"code":"42703","message":"column posts.deleted_at does not exist"}
+   * 只要错误码是 42703（undefined_column）就按缺列处理。
+   */
+  function isMissingColumn(error) {
+    const message = String(error?.message || '').toLowerCase()
+    return (
+      error?.code === '42703' ||
+      message.includes('does not exist') ||
+      message.includes('undefined_column')
+    )
   }
 
   /** 批量统计每条帖子的举报数 */
   async function countReportsForPosts(ids) {
     if (!ids.length) return {}
-    const result = await db.select('reports', {
-      select: 'post_id',
-      post_id: `in.(${ids.join(',')})`,
+    const result = await db.request('reports', {
+      method: 'GET',
+      query: {
+        select: 'post_id',
+        post_id: `in.(${ids.join(',')})`,
+      },
+      headers: adminHeaders,
     })
     if (result.error) return {}
 
@@ -218,12 +316,62 @@ export function createStore(config) {
     return map
   }
 
-  /** 删除树洞（comments / reports 由外键 on delete cascade 连带删除） */
-  async function deletePost(id) {
+  /**
+   * 删除树洞
+   * ------------------------------------------------------------------
+   * 前台删的是「软删除」（打 deleted_at 标记，7 天内可恢复）；
+   * 后台删的是**物理删除** —— 那是内容审核动作，
+   * 违规帖要立刻消失，不能还留着等恢复。
+   *
+   * @param {string} id
+   * @param {{ soft?: boolean }} [options] soft=true 时只打标记
+   */
+  async function deletePost(id, { soft = false } = {}) {
+    if (soft) {
+      const result = await db.update(
+        'posts',
+        { id: `eq.${id}` },
+        { deleted_at: new Date().toISOString() },
+        adminHeaders,
+      )
+      if (result.error) {
+        // 老库没有 deleted_at 列 → 说清楚原因，别只抛一个 400
+        if (isMissingColumn(result.error)) {
+          return {
+            ok: false,
+            message: '数据库还没有执行第 6 段升级脚本，暂不支持软删除',
+          }
+        }
+        return { ok: false, message: result.error.message }
+      }
+      return { ok: true, soft: true }
+    }
+
+    // 物理删除：评论 / 举报由外键 on delete cascade 连带删除
     const result = await db.delete('posts', { id: `eq.${id}` }, adminHeaders)
     if (result.error) return { ok: false, message: result.error.message }
     const removed = Array.isArray(result.data) ? result.data.length : 0
     return { ok: removed > 0 }
+  }
+
+  /** 恢复一条被软删除的帖子 */
+  async function restorePost(id) {
+    const result = await db.update(
+      'posts',
+      { id: `eq.${id}` },
+      { deleted_at: null },
+      adminHeaders,
+    )
+    if (result.error) {
+      if (isMissingColumn(result.error)) {
+        return {
+          ok: false,
+          message: '数据库还没有执行第 6 段升级脚本，暂不支持恢复',
+        }
+      }
+      return { ok: false, message: result.error.message }
+    }
+    return { ok: true }
   }
 
   /* ------------------------------- 评论管理 ------------------------------- */
@@ -241,7 +389,7 @@ export function createStore(config) {
     const like = likeFilter(keyword)
     if (like) query.content = like
 
-    const result = await db.select('comments', query)
+    const result = await db.request('comments', { method: 'GET', query, headers: adminHeaders })
     if (result.error) throw new Error(result.error.message)
 
     const items = result.data || []
@@ -270,9 +418,13 @@ export function createStore(config) {
     const unique = [...new Set(ids)]
     if (!unique.length) return {}
 
-    const result = await db.select('posts', {
-      select: 'id, content',
-      id: `in.(${unique.join(',')})`,
+    const result = await db.request('posts', {
+      method: 'GET',
+      query: {
+        select: 'id, content',
+        id: `in.(${unique.join(',')})`,
+      },
+      headers: adminHeaders,
     })
     if (result.error) return {}
 
@@ -285,10 +437,14 @@ export function createStore(config) {
 
   /** 某条树洞下的评论 */
   async function listCommentsByPost(postId) {
-    const result = await db.select('comments', {
-      select: 'id, post_id, content, created_at',
-      post_id: `eq.${postId}`,
-      order: 'created_at.asc',
+    const result = await db.request('comments', {
+      method: 'GET',
+      query: {
+        select: 'id, post_id, content, created_at',
+        post_id: `eq.${postId}`,
+        order: 'created_at.asc',
+      },
+      headers: adminHeaders,
     })
     if (result.error) throw new Error(result.error.message)
 
@@ -344,12 +500,12 @@ export function createStore(config) {
     let query = { ...base }
     if (status && status !== 'all') query.status = `eq.${status}`
 
-    let result = await db.select('reports', query)
+    let result = await db.request('reports', { method: 'GET', query, headers: adminHeaders })
 
     // 列不存在 → 去掉状态过滤重试，并把状态统一当作 open
     if (result.error && /column .* does not exist|42703/i.test(result.error.message)) {
       query = { ...legacyBase }
-      result = await db.select('reports', query)
+      result = await db.request('reports', { method: 'GET', query, headers: adminHeaders })
       if (result.error) throw new Error(result.error.message)
 
       const items = result.data || []
@@ -512,6 +668,72 @@ export function createStore(config) {
     }
   }
 
+  /* ------------------------------ 操作审计日志 ------------------------------ */
+
+  /**
+   * 记一条管理员操作
+   * ------------------------------------------------------------------
+   * 为什么需要：
+   *   后台能删帖、删评、改举报状态 —— 但「谁删的、什么时候删的」查不到。
+   *   演示站点是公开的，管理员口令一旦泄露，
+   *   没有操作日志就完全查不出痕迹。
+   *
+   * 写失败不影响主流程（审计写不进去不该让删帖失败），
+   * 但会打到服务端日志里，便于事后排查。
+   *
+   * @param {{ action: string, targetType?: string, targetId?: string, detail?: object, actor?: string }} entry
+   */
+  async function writeAudit({ action, targetType = '', targetId = '', detail = {}, actor = 'admin' }) {
+    try {
+      const result = await db.insert('admin_audit_log', {
+        actor,
+        action,
+        target_type: targetType || null,
+        target_id: targetId || null,
+        detail,
+      })
+      if (result.error) {
+        console.warn('[back_end_api] 写审计日志失败：', result.error.message)
+        return { ok: false }
+      }
+      return { ok: true }
+    } catch (err) {
+      console.warn('[back_end_api] 写审计日志出错：', err?.message || err)
+      return { ok: false }
+    }
+  }
+
+  /** 查审计日志（最新的在前） */
+  async function listAudit({ page = 1, size = 50 } = {}) {
+    const from = (page - 1) * size
+    const result = await db.request('admin_audit_log', {
+      method: 'GET',
+      query: {
+        select: 'id, actor, action, target_type, target_id, detail, created_at',
+        order: 'created_at.desc',
+        limit: size,
+        offset: from,
+      },
+      headers: adminHeaders,
+    })
+    if (result.error) return { items: [], total: 0, degraded: true }
+
+    return {
+      items: (result.data || []).map((row) => ({
+        id: row.id,
+        actor: row.actor,
+        action: row.action,
+        targetType: row.target_type,
+        targetId: row.target_id,
+        detail: row.detail || {},
+        createdAt: row.created_at,
+      })),
+      total: result.count ?? (result.data || []).length,
+      page,
+      size,
+    }
+  }
+
   return {
     db,
     count,
@@ -519,6 +741,7 @@ export function createStore(config) {
     reportsSummary,
     listPosts,
     deletePost,
+    restorePost,
     listComments,
     listCommentsByPost,
     deleteComment,
@@ -526,5 +749,7 @@ export function createStore(config) {
     updateReport,
     clearProcessedReports,
     createReport,
+    writeAudit,
+    listAudit,
   }
 }

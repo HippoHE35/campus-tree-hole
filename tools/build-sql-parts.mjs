@@ -10,7 +10,7 @@
  *
  *   所以把升级拆成 4 个独立的小段（back_end_api/supabase/parts/），
  *   一段失败只影响这一段，跑完一段就能看到一段的成功标志。
- *   合并版保留在 05_一次性执行_归属与权限.sql 里，
+ *   合并版保留在 00_一次性执行_全量升级.sql 里，
  *   方便一次跑完（网络稳、编辑器不抽风的时候更省事），
  *   但它是从分段生成的，不会和分段走样。
  *
@@ -19,6 +19,7 @@
  *   第 2 段 判定函数      → 需要第 1 段（函数体里查了 post_owners）
  *   第 3 段 策略 + 发帖函数 → 需要第 1 段；内部会重新定义判定函数，可独立跑
  *   第 4 段 收紧写权限     → 需要第 1 段；内部会重新定义判定函数，可独立跑
+ *   第 6 段 软删除与信任   → 需要第 1~4 段（要改前两段建的那几条策略）
  */
 import { readFile, writeFile, readdir } from 'node:fs/promises'
 import path from 'node:path'
@@ -44,7 +45,7 @@ async function readParts() {
 
 /** 合并版的头部 */
 const HEADER = `-- ============================================================================
--- 树洞 · 数据库升级（一次性执行版）
+-- 树洞 · 数据库升级（一次性执行版 · 全量）
 -- ------------------------------------------------------------------
 -- 目标库：https://nhxgiyxxotcgrdpeiqrl.supabase.co
 -- 执行方式：Supabase 后台 → SQL Editor → 新建查询 → 整段粘贴 → Run
@@ -53,9 +54,12 @@ const HEADER = `-- =============================================================
 --      1) 帖子归属表 post_owners 建好了，发帖会自动记下主人
 --      2) 「我的树洞」能按关键词把之前发过的帖子找回来
 --      3) 权限收紧了 —— 别人拿不到你的密钥就动不了你的帖子
+--      4) 删除改成软删除，7 天内可以恢复
+--      5) 认领来的帖子只能删、不能改正文
+--      6) 后台每一次写操作都会记进 admin_audit_log
 --
 -- ⚠️ 如果整段粘贴跑失败（报 no language specified 之类），
---    改用 back_end_api/supabase/parts/ 里的 4 个分段文件，
+--    改用 back_end_api/supabase/parts/ 里的分段文件，
 --    一段一段跑 —— SQL Editor 是把整段当一个事务跑的，
 --    一处出错会整体回滚，分段跑才看得出是哪一行的问题。
 --
@@ -65,7 +69,7 @@ const HEADER = `-- =============================================================
 --      node back_end_api/tools/check-admin-key-hash.mjs
 --
 -- 本文件由 tools/build-sql-parts.mjs 自动生成
---   = back_end_api/supabase/parts/ 下的 4 个分段
+--   = back_end_api/supabase/parts/ 下的全部分段
 -- 改逻辑请改分段，再跑一次生成脚本，不要直接改这里。
 --
 -- 整段脚本是幂等的，重复执行不会出问题。
@@ -93,8 +97,40 @@ mainParts.forEach((part, index) => {
   combined.push('')
 })
 
-const outFile = path.join(SQL_DIR, '05_一次性执行_归属与权限.sql')
+const outFile = path.join(SQL_DIR, '00_一次性执行_全量升级.sql')
 await writeFile(outFile, combined.join('\n'), 'utf8')
+
+/**
+ * 升级专用脚本
+ * ------------------------------------------------------------------
+ * 已经跑过早期分段的人，只需要跑后面新增的那几段。
+ * 每次改动都把「改动部分」单独存一份，省得重跑一遍全量。
+ */
+const upgradeParts = parts.filter((p) => /^6-/.test(p.file))
+if (upgradeParts.length) {
+  const upgradeHeader = `-- ============================================================================
+-- 树洞 · 数据库升级（增量执行版）
+-- ------------------------------------------------------------------
+-- 目标库：https://nhxgiyxxotcgrdpeiqrl.supabase.co
+-- 执行方式：Supabase 后台 → SQL Editor → 新建查询 → 整段粘贴 → Run
+--
+-- 💡 这是**增量升级**脚本：如果前面的分段已经跑过了，只跑这一份就行。
+--    全新部署请改用 00_一次性执行_全量升级.sql（它包含全部内容）。
+--
+-- 本文件由 tools/build-sql-parts.mjs 自动生成
+--   = back_end_api/supabase/parts/ 下 6 开头的分段
+-- 改逻辑请改分段，再跑一次生成脚本，不要直接改这里。
+--
+-- 整段脚本是幂等的，重复执行不会出问题。
+-- ============================================================================
+`
+  const upgradeOut = path.join(SQL_DIR, '07_一次性执行_软删除升级.sql')
+  const upgradeBody = upgradeParts
+    .map((part) => part.body)
+    .join('\n\n')
+  await writeFile(upgradeOut, `${upgradeHeader}\n${upgradeBody}\n`, 'utf8')
+  console.log('✅ 已生成:', path.relative(ROOT, upgradeOut))
+}
 
 console.log('✅ 已生成:', path.relative(ROOT, outFile))
 console.log('   主分段数:', mainParts.length)

@@ -3,9 +3,10 @@
  * 用法：node tools/check-hash.mjs <hash> [口令]
  */
 import { verifyPassword, hashPassword } from '../src/auth.js'
+import { readAdminPassword } from '../../tools/lib/credentials.mjs'
 
 const hash = process.argv[2]
-const password = process.argv[3] || 'admin123456'
+const password = process.argv[3] || (await readAdminPassword())
 
 if (!hash) {
   console.error('用法: node tools/check-hash.mjs <hash> [口令]')

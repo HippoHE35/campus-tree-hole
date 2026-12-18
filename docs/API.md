@@ -46,7 +46,7 @@ token 由登录接口签发，有效期默认 7 天。
 
 ```json
 // 请求
-{ "password": "admin123456" }
+{ "password": "<你的管理员口令>" }
 
 // 响应
 { "data": { "token": "eyJhbGciOiJIUzI1NiIs...", "expiresAt": "2026-12-15T08:00:00.000Z" } }
@@ -62,7 +62,7 @@ token 由登录接口签发，有效期默认 7 天。
 
 ```json
 // 请求
-{ "oldPassword": "admin123456", "newPassword": "新口令至少6位" }
+{ "oldPassword": "<当前的口令>", "newPassword": "新口令至少6位" }
 
 // 响应（把返回值写进 ADMIN_PASSWORD_HASH 环境变量后重启）
 { "data": { "passwordHash": "pbkdf2$100000$xxx$yyy", "hint": "..." } }

@@ -1,0 +1,128 @@
+# 树洞 · 持续集成
+# ------------------------------------------------------------------
+# 这个仓库是「网页设计与制作」的期末作业，
+# 答辩前最怕的就是「本地好好的，一交上去构建挂了」。
+# 这条流水线把提交前的检查全跑一遍：
+#   1. 两个前端的类型检查 + 构建
+#   2. 接口层的语法检查（纯 JS，没有编译步骤，只能靠语法检查）
+#   3. SQL 脚本的结构体检（括号配平、函数体闭合、策略条数）
+#   4. 全仓乱码扫描（这台机器的 PowerShell 是 GBK，中文特别容易写坏）
+#   5. 密钥泄漏检查（密钥一旦进仓库，后台就等于对所有人敞开）
+#
+# 任何一项不过，流水线就是红的 —— 这正是它的价值。
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# 同一个分支上，后来的推送取消掉前面还没跑完的
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ---------------------------------------------------------------- 前端
+  front-end:
+    name: 前台 · 类型检查 + 构建
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: front_end
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: front_end/package.json
+
+      - name: 安装依赖
+        run: npm install --no-audit --no-fund
+
+      - name: 类型检查
+        run: npm run typecheck
+
+      - name: 构建
+        run: npm run build:only
+
+      - name: 产物检查
+        run: |
+          test -f dist/index.html || { echo "❌ 没有产出 dist/index.html"; exit 1; }
+          echo "✅ 产物就绪"
+
+  # ---------------------------------------------------------------- 后台
+  back-end:
+    name: 后台 · 类型检查 + 构建
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: back_end
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: back_end/package.json
+
+      - name: 安装依赖
+        run: npm install --no-audit --no-fund
+
+      - name: 类型检查
+        run: npm run typecheck
+
+      - name: 构建
+        run: npm run build:only
+
+      - name: 产物检查
+        run: |
+          test -f dist/index.html || { echo "❌ 没有产出 dist/index.html"; exit 1; }
+          echo "✅ 产物就绪"
+
+  # ------------------------------------------------------------ 接口层
+  api:
+    name: 接口层 · 语法检查
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: 语法检查（src 与 tools 全部 .js / .mjs）
+        run: |
+          set -e
+          count=0
+          for f in $(find back_end_api/src back_end_api/tools -name '*.js' -o -name '*.mjs'); do
+            node --check "$f"
+            count=$((count + 1))
+          done
+          echo "✅ 语法检查通过 $count 个文件"
+
+  # ------------------------------------------------------- 数据库与文本
+  repo-hygiene:
+    name: 仓库 · SQL 体检 + 乱码扫描 + 密钥检查
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: SQL 脚本结构体检
+        run: node tools/check-sql-syntax.mjs
+
+      - name: 乱码扫描
+        run: node tools/scan-mojibake.mjs
+
+      - name: 密钥泄漏检查 + 语法检查
+        run: node tools/lint.mjs

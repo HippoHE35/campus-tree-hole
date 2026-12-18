@@ -8,6 +8,7 @@
  *      部署后如果出，先用这个脚本排除代码问题。
  */
 import worker from '../src/worker.js'
+import { readAdminPassword } from '../../tools/lib/credentials.mjs'
 
 const BASE = process.env.API_BASE || 'http://127.0.0.1:4100'
 
@@ -53,7 +54,7 @@ async function main() {
 
   const login = await call('/api/admin/login', {
     method: 'POST',
-    body: { password: process.env.ADMIN_PASSWORD || 'admin123456' },
+    body: { password: await readAdminPassword() },
   })
   const token = login.body?.data?.token
   check('登录能换取 token', login.status === 200 && Boolean(token))

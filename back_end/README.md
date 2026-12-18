@@ -15,7 +15,7 @@ cd ../back_end_api && npm run dev      # http://127.0.0.1:4100
 cd ../back_end && npm run dev          # http://127.0.0.1:5100
 ```
 
-默认管理员口令：`admin123456`
+管理员口令：本机明文在 `back_end_api/.admin-password.txt`，线上只存哈希 `ADMIN_PASSWORD_HASH`
 
 > 后台的 `/api` 请求由 Vite 开发代理转发到 `http://127.0.0.1:4100`，
 > 所以浏览器侧看到的都是同源请求，不需要处理 CORS。

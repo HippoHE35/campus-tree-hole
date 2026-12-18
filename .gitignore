@@ -17,6 +17,10 @@ package-lock.json
 .dev.vars
 .dev.vars.*
 
+# 后台管理员口令的明文（只在本机留一份，别进仓库）
+.admin-password.txt
+**/.admin-password.txt
+
 # 临时目录
 .edge-profile/
 .edge-probe/

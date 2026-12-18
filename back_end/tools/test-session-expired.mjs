@@ -17,12 +17,13 @@ import { spawn } from 'node:child_process'
 import { rm } from 'node:fs/promises'
 import path from 'node:path'
 import { tmpdir } from 'node:os'
+import { readAdminPassword } from '../../tools/lib/credentials.mjs'
 
 const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'
 const PORT = 9500 + Math.floor(Math.random() * 400)
 const USER_DATA_DIR = path.join(tmpdir(), `campus-treehole-edge-${process.pid}`)
 const BASE = (process.argv[2] || 'http://127.0.0.1:5100').replace(/\/$/, '')
-const PASSWORD = process.argv[3] || 'admin123456'
+const PASSWORD = process.argv[3] || (await readAdminPassword())
 const API = process.env.API_BASE || 'http://127.0.0.1:4100'
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))

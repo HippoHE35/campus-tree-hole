@@ -22,7 +22,7 @@
 
    实际地址：https://campus-tree-hole.pages.dev
 
-2. PC 端后台（管理员使用，默认口令 admin123456）
+2. PC 端后台（管理员使用，口令：<你自己设置的口令>）
    https://campus-tree-hole-admin.pages.dev
 
    实际地址：https://campus-tree-hole-admin.pages.dev

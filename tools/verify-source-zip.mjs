@@ -60,8 +60,20 @@ const missing = tops.filter((t) => !names.some((n) => n.startsWith(t)))
 check('front_end / back_end / back_end_api 三目录齐全', missing.length === 0, missing.join(', '))
 
 // 3. 不得含密钥
-const secretFiles = names.filter((n) => /(^|\/)\.env(\.local)?$/.test(n))
-check('不含 .env / .env.local 密钥文件', secretFiles.length === 0, secretFiles.join(', '))
+// ⚠️ 后台口令明文（.admin-password.txt）和 GitHub 令牌 dump（-token.bin）
+//    同样绝不能进包 —— 源码包是要交给别人的
+const secretFiles = names.filter(
+  (n) =>
+    /(^|\/)\.env(\.local)?$/.test(n) ||
+    /(^|\/)\.dev\.vars$/.test(n) ||
+    /(^|\/)\.admin-password\.txt$/.test(n) ||
+    /(^|\/)-token\.bin$/.test(n),
+)
+check(
+  '不含密钥文件（.env / .dev.vars / .admin-password.txt / -token.bin）',
+  secretFiles.length === 0,
+  secretFiles.join(', '),
+)
 
 // 4. 不得含构建产物与依赖
 const junk = names.filter((n) =>

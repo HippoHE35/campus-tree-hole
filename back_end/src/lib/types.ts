@@ -38,6 +38,35 @@ export interface AdminPost {
   imageUrl: string | null
   createdAt: string
   reportCount: number
+  /**
+   * 软删除时间
+   * ------------------------------------------------------------------
+   * 有值 = 这条树洞处于「已删除」状态（前台看不见，但后台能看、能恢复）。
+   * 没值 = 正常在用。
+   */
+  deletedAt: string | null
+}
+
+/**
+ * 管理员操作审计日志
+ * ------------------------------------------------------------------
+ * 后台每一次写操作（删帖、删评、改举报状态、恢复帖子）都会留一条记录。
+ * 站点是公开的，管理员口令一旦泄露，没有日志就完全查不出痕迹。
+ */
+export interface AdminAudit {
+  id: string
+  /** 操作者标识（目前固定为 admin） */
+  actor: string
+  /** 动作标识，例如 post.delete / post.restore / report.update */
+  action: string
+  /** 目标类型：post / comment / report */
+  targetType: string | null
+  /** 目标 ID */
+  targetId: string | null
+  /** 附加信息（任意 JSON） */
+  detail: Record<string, unknown>
+  /** 发生时间 */
+  createdAt: string
 }
 
 /** 评论 */

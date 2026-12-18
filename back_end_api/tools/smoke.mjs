@@ -9,10 +9,11 @@
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
+import { readAdminPassword } from '../../tools/lib/credentials.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const API_BASE = process.env.API_BASE || `http://127.0.0.1:${process.env.PORT || 4100}`
-const PASSWORD = process.env.ADMIN_PASSWORD || 'admin123456'
+const PASSWORD = await readAdminPassword()
 const SUPABASE_URL = process.env.SUPABASE_URL || ''
 const SUPABASE_KEY = process.env.SUPABASE_KEY || ''
 

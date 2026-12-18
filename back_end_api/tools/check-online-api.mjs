@@ -14,8 +14,9 @@
  * 用 Node 的 fetch 而不是 curl，是为了避开 PowerShell 传参时
  * 把 JSON 里的双引号吃掉的问题（会误报成 MISSING_PASSWORD）。
  */
+import { readAdminPassword } from '../../tools/lib/credentials.mjs'
 const BASE = (process.argv[2] || 'https://campus-tree-hole-api.pages.dev').replace(/\/$/, '')
-const PASSWORD = process.argv[3] || 'admin123456'
+const PASSWORD = process.argv[3] || (await readAdminPassword())
 
 let pass = 0
 let fail = 0

@@ -8,6 +8,10 @@
  * 3) 线上数据量与文档一致，且没有测试残留
  */
 import { gh } from './github-api.mjs'
+import { readAdminPassword } from './lib/credentials.mjs'
+
+/** 后台管理员口令：环境变量 → .admin-password.txt → 开发默认值 */
+const PASSWORD = await readAdminPassword()
 
 const SITES = [
   { name: '前台', url: 'https://campus-tree-hole.pages.dev', expect: '树洞' },
@@ -134,7 +138,7 @@ try {
     await fetchRetry('https://campus-tree-hole-api.pages.dev/api/admin/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ password: 'admin123456' }),
+      body: JSON.stringify({ password: PASSWORD }),
     })
   ).json()
   const token = login.data?.token || login.token

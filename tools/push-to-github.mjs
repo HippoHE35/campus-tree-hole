@@ -25,75 +25,71 @@ const OWNER = 'HippoHE35'
 const REPO = 'campus-tree-hole'
 const BRANCH = 'main'
 const MESSAGE =
-  '树洞：找回之前发过的树洞 + 认领防越权\n\n' +
-  '- 前台「我的树洞」新增「找回来」\n' +
-  '  · 按内容找：输入还记得的关键词（支持多个），在最近 7/30 天的树洞里搜，\n' +
-  '    勾选后批量「认领」回自己名下\n' +
-  '  · 按链接找：粘贴帖子详情页地址直接收进来（原来只有这一条路径）\n' +
-  '  · 搜不到就换词；认领有明确回执（认领成功 / 已记在本机 / 已属于别人）\n' +
-  '- 本机发帖档案扩成全量记录（id + 正文摘要 + 发布时间），不再只存 id\n' +
-  '  · 老格式（只有 id 的数组）自动兼容，升级不清空已有记录\n' +
-  '  · 数据库没连上时，靠本地档案也能把内容显示出来\n' +
-  '  · 「我的树洞」加载时会把本机档案里数据库还没登记的条目悄悄补登记一次\n' +
-  '- 数据库：认领加「未认领」校验，防止认领并删除他人帖子\n' +
-  '  · 新增 post_is_unclaimed(uuid)：security definer，绕过 RLS 看完整归属表，\n' +
-  '    判定「这条还没被任何人认领，且是最近 30 天内发的」\n' +
-  '  · post_owners 的 insert 策略加上这个校验 —— 一条帖子只能被认领一次\n' +
-  '  · 新增 post_belongs_to(uuid, text)：判定归属，收紧后的删除/修改策略改用它，\n' +
-  '    避免「策略里查带 RLS 的表」这种容易出岔子的写法\n' +
-  '- 数据库脚本拆成 4 个独立分段：back_end_api/supabase/parts/\n' +
-  '  · 1-建归属表 / 2-判定函数 / 3-归属表策略与发帖函数 / 4-收紧写权限\n' +
-  '  · 起因：Supabase 的 SQL Editor 把整段脚本当**一个事务**跑，\n' +
-  '    一处语句出错会整体回滚，现象是「跑完了但什么都没变」，\n' +
-  '    根本看不出是哪一行出的问题 —— 分段跑才能定位\n' +
-  '  · 每段末尾带一句中文成功标志，一眼就知道跑到哪儿了\n' +
-  '  · 第 3、4 段开头会重新定义判定函数（幂等），漏跑第 2 段也能独立跑通\n' +
-  '- 合并版 05_一次性执行_归属与权限.sql 改由 tools/build-sql-parts.mjs\n' +
-  '  从那 4 个分段自动生成，不会和分段走样\n' +
-  '  （原 tools/build-one-click-sql.mjs 已移除：它按 03+04 拼接，\n' +
-  '    会覆盖掉分段版，两套生成器并存是隐患）\n' +
-  '- 修「找回」面板的状态丢失：列表刷新时整页切骨架屏会把面板卸载掉，\n' +
-  '  导致「点了认领却什么都没发生」—— 面板改成常驻，不再跟着刷新卸载\n' +
-  '- 发帖 / 编辑 / 删除时同步维护本机档案（内容摘要会跟着编辑更新）\n' +
-  '- 新增 front_end/tools/test-recover-flow.mjs：找回流程端到端验收（27 项），\n' +
-  '  走真实搜索 → 勾选 → 认领 → 进列表 → 删除的完整路径\n' +
-  '- 新增 back_end_api/tools/check-admin-key-hash.mjs：\n' +
-  '  核对 .env 里的 ADMIN_DELETE_KEY 与 SQL 脚本里写死的哈希是否一致\n' +
-  '  （后台特权通道靠哈希比对，两边对不上后台操作会静默失败）\n' +
-  '- 新增 front_end/tools/check-demo-integrity.mjs：演示数据一致性体检\n' +
-  '  逐条比对库里帖子与种子内容，定位缺失 / 多余 / 内容对不上的条目\n' +
-  '  差异按码点定位，不靠肉眼看 —— PowerShell 控制台默认 GBK，\n' +
-  '  直接打印中文会被解码成乱码，容易把「显示坏了」当成「数据坏了」\n' +
-  '- 新增 front_end/tools/shot-recover-panel.mjs：找回面板材料截图（用真实演示内容）\n' +
-  '- 新增 tools/check-sql-syntax.mjs：SQL 脚本结构体检\n' +
-  '  去掉注释后查括号配平、$$ 函数体是否成对、策略/函数/授权的数量，\n' +
-  '  以及 drop table / truncate 这类危险语句预警 ——\n' +
-  '  SQL 是整段粘贴执行的，一处语法错整段都跑不起来，这种低级事故要提前挡掉\n' +
-  '- security definer 函数的 search_path 改成 public, extensions：\n' +
-  '  函数里把 search_path 钉死成 public 的话，pgcrypto 的 digest() 可能找不到\n' +
-  '  （Supabase 把它装在 extensions 模式里），报错还落在函数体里，很难联想到\n' +
-  '- 演示数据按种子重灌一遍：补回缺失的演示帖与评论，\n' +
-  '  举报状态恢复成 1 条已处理 + 3 条待处理，与文档和截图数字一致\n' +
-  '- 数据库升级已执行完毕并通过验收：\n' +
-  '  · 表 / 4 个函数 / 8 条策略全部就位\n' +
-  '  · 本人删自己的 → 成功；换身份串删别人的 → 被行级安全拦住；\n' +
-  '    后台特权通道（ADMIN_DELETE_KEY 哈希比对）仍然可用\n' +
-  '  · 归属表带行级安全后，只有本人能读到自己那条归属记录\n' +
-  '- 修验收脚本的清理逻辑：权限收紧之后，不带身份串的裸 DELETE 请求\n' +
-  '  会被行级安全挡掉 —— 返回 204 看着像成功，实际一行都没删，\n' +
-  '  测试帖就残留在库里了。现在清理都带上浏览器的身份串，\n' +
-  '  并且删完再查一次确认真的删掉了（不靠状态码，靠事实）\n' +
-  '- 新增 tools/cleanup-test-posts.mjs：走后台特权通道清测试残留（兜底）\n' +
-  '- 新增 back_end_api/supabase/parts/5-可选-清理重复策略.sql：\n' +
-  '  删掉 Supabase 建表向导留下的一条重复 INSERT 策略，让策略清单与文档对得上\n'
-
+  '树洞：软删除 + 归属信任 + 接口层加固 + 凭据治理\n\n' +
+  '- 数据库：新增第 6 段升级脚本（软删除与归属信任）\n' +
+  '  · posts 表加 deleted_at 列 + 索引，删除改成软删除（7 天保留期可恢复）\n' +
+  '  · post_owners 表加 trusted 列：发帖当时登记的归属可信，认领来的不可信\n' +
+  '  · 认领窗口 30 天 → 14 天；新增 post_belongs_to / post_belongs_to_trusted /\n' +
+  '    post_is_unclaimed / post_can_restore / update_post 五个函数\n' +
+  '  · 列级权限：revoke update on posts from public/anon/authenticated，\n' +
+  '    只 grant update (deleted_at) —— 认领者只能删、不能改写别人的正文\n' +
+  '  · 新增 admin_audit_log 表（只追加）+ 后台通道专属的读写策略\n' +
+  '  · 新增 storage 策略 tmp_objects_delete：图片暂存区的临时文件可删\n' +
+  '  · 由 tools/build-sql-parts.mjs 生成 07_一次性执行_软删除升级.sql\n' +
+  '- 前台\n' +
+  '  · 删除改软删除，「我的树洞」新增「最近删除」区与恢复按钮\n' +
+  '  · 详情页对已删除帖显示专门的「已删除」状态页 + 恢复入口\n' +
+  '  · 改正文走 update_post 函数（列级权限收走了直更 content 的路）\n' +
+  '  · 图片走 tmp 暂存 → 发布转正到 p/ → 删 tmp，取消上传当场删暂存文件\n' +
+  '  · PostCard / 详情页 / 我的树洞补 width/height/aspect，治 CLS\n' +
+  '  · 新增通用 Dialog 组件：portal 挂 body、ESC 关闭、焦点陷阱、\n' +
+  '    焦点归还、背景 inert 锁定；四个弹层统一改用它\n' +
+  '- 接口层\n' +
+  '  · 新增内存令牌桶限流（登录/改口令 5 次 10 分钟，后台写 30 次/分…）\n' +
+  '  · 新增安全响应头（nosniff / DENY / no-referrer / HSTS / CSP / permissions-policy）\n' +
+  "  · 修 CORS 白名单失效的 bug：原 allowOrigin || '*' 让非白名单来源也拿到 *\n" +
+  '  · ALLOWED_ORIGINS 默认改为明确名单（不再默认 *）\n' +
+  '  · 所有后台写操作记审计日志，新增 GET /api/admin/audit\n' +
+  '  · 新增 POST /api/admin/posts/:id/restore、DELETE 支持 ?soft=1\n' +
+  '  · 统计改用 count + 区间过滤，去掉 limit 5000 的全表扫\n' +
+  '  · 后台 SELECT 一律走 adminHeaders，否则看不到软删除帖\n' +
+  '- 后台（PC）\n' +
+  '  · 树洞管理新增「在用 / 已删除 / 全部」筛选与恢复按钮\n' +
+  '  · 删除弹窗区分「仅隐藏（可恢复）」与「彻底删除」\n' +
+  '  · 新增「操作日志」页（侧边栏可进）\n' +
+  '- 安全治理（本轮修掉的问题）\n' +
+  '  · 修 .dev.vars 覆盖 .env 的优先级 bug —— 旧口令哈希被传上了线，\n' +
+  '    脚本打印「已精确上传」但线上还在认旧口令。现改成 .env 优先并加冲突告警\n' +
+  '  · 后台口令改为 12 位随机强口令，明文只留在本机 .admin-password.txt\n' +
+  '  · 文档里不再出现任何真实凭据（部署指南曾写着 JWT 密钥、口令哈希和明文口令）\n' +
+  '  · 新增 tools/lint.mjs：JS 语法检查 + 密钥泄漏扫描 + .gitignore 覆盖检查\n' +
+  '  · 新增 .github/workflows/ci.yml：两个前端类型检查构建 + 接口层语法检查\n' +
+  '    + SQL 结构体检 + 乱码扫描 + 密钥检查\n' +
+  '  · 修乱码扫描器的字表：原先把「搜索」「繁星」「素描」当特征字，正文全部误报；\n' +
+  '    收紧字表后补了自测（真乱码要抓得住、正常中文不能误报、扫描器不能自报）\n' +
+  '  · 推送脚本改为自动扫描本地新增文件 —— 新建文件忘了登记就不会上传，\n' +
+  '    这个坑踩过两次（构建成功但线上跑旧代码）\n' +
+  '- 老库降级：第 6 段 SQL 还没执行时，功能不会挂\n' +
+  '  · 接口层 listPosts：deleted_at 列不存在时自动换老字段重查\n' +
+  '  · 前台 PostDetail / MyPosts / 归属查询：同样带降级路径\n' +
+  '  · 写操作（软删除 / 恢复 / 改正文）在函数缺失时退回旧行为\n' +
+  '\n'
 /**
  * **新增**文件清单（远端仓库里还没有的）
  * ------------------------------------------------------------------
- * 远端已存在的文件会自动全量同步，不用在这里列；
- * 这里只列「新建的」，不然每次加文件都得记得补一次（漏了就传不上去）。
+ * ⚠️ 现在这一份清单只是「兜底」——
+ *    脚本会自动扫描本地工作区，把远端没有、本地有的文件全部补进去
+ *    （见下面的 collectLocalFiles）。
+ *    保留这份手写清单是为了双保险：万一自动扫描因为某种原因漏了，
+ *    这里列着的还能兜住。
+ *
+ * 为什么不干脆只靠手写清单：
+ *    新建一个文件忘了加进 FILES → 文件传不上去 →
+ *    Cloudflare 用旧代码构建 → 构建成功、线上跑的还是老代码。
+ *    这个坑踩过两次，光靠「记得手动加」是记不住的。
  */
 const FILES = [
+  '.github/workflows/ci.yml',
   '.gitignore',
   'README.md',
   'back_end/public/_redirects',
@@ -108,6 +104,7 @@ const FILES = [
   'back_end/src/pages/PostsManage.tsx',
   'back_end/src/pages/CommentsManage.tsx',
   'back_end/src/pages/ReportsManage.tsx',
+  'back_end/src/pages/AuditLog.tsx',
   'back_end/tools/inspect-page.mjs',
   'back_end/tools/inspect.mjs',
   'back_end/tools/screenshot.mjs',
@@ -125,12 +122,19 @@ const FILES = [
   'back_end_api/src/store.js',
   'back_end_api/supabase/03_post_owner_setup.sql',
   'back_end_api/supabase/04_post_owner_enforce.sql',
-  'back_end_api/supabase/05_一次性执行_归属与权限.sql',
+  'back_end_api/supabase/00_一次性执行_全量升级.sql',
   'back_end_api/supabase/parts/1-建归属表.sql',
   'back_end_api/supabase/parts/2-判定函数.sql',
   'back_end_api/supabase/parts/3-归属表策略与发帖函数.sql',
   'back_end_api/supabase/parts/4-收紧写权限.sql',
   'back_end_api/supabase/parts/5-可选-清理重复策略.sql',
+  'back_end_api/supabase/parts/6-软删除与归属信任.sql',
+  'back_end_api/supabase/07_一次性执行_软删除升级.sql',
+  'back_end_api/src/ratelimit.js',
+  'back_end_api/tools/lib/env.mjs',
+  'back_end_api/tools/inspect-env.mjs',
+  'back_end_api/tools/test-security.mjs',
+  'back_end_api/tools/test-password-hash.mjs',
   'back_end_api/tools/check-hash.mjs',
   'back_end_api/tools/check-admin-key-hash.mjs',
   'back_end_api/tools/check-online-api.mjs',
@@ -158,6 +162,12 @@ const FILES = [
   'front_end/src/components/RecoverPostsPanel.tsx',
   'front_end/src/hooks/usePostOwnership.ts',
   'front_end/src/lib/owner.ts',
+  'front_end/src/lib/postActions.ts',
+  'front_end/src/lib/postQueries.ts',
+  'front_end/src/lib/storage.ts',
+  'front_end/src/components/Dialog.tsx',
+  'front_end/src/hooks/useDialogFocus.ts',
+  'front_end/src/hooks/usePostOwnership.ts',
   'front_end/src/pages/MyPosts.tsx',
   'front_end/src/pages/PostDetail.tsx',
   'front_end/src/types/database.ts',
@@ -199,6 +209,15 @@ const FILES = [
   'tools/rename-brand.mjs',
   'tools/shot-html.mjs',
   'tools/verify-source-zip.mjs',
+  'tools/lint.mjs',
+  'tools/lib/credentials.mjs',
+  'tools/probe-admin-password.mjs',
+  'tools/check-admin-credentials.mjs',
+  'tools/find-legacy-secrets.mjs',
+  'tools/test-mojibake-scanner.mjs',
+  'tools/scan-mojibake.mjs',
+  'tools/probe-storage.mjs',
+  'tools/clean-storage-probes.mjs',
 ]
 
 /**
@@ -215,7 +234,8 @@ const DELETE = []
  * ⚠️ 自动同步会遍历整个远端树，必须有这道闸，
  *    否则哪次不小心把 .env 提交上去，密钥就进仓库了。
  */
-const SECRET_PATTERN = /(^|\/)(\.env(\..*)?|\.dev\.vars|.*\.pem|.*\.key|id_rsa|credentials\.json)$/
+const SECRET_PATTERN =
+  /(^|\/)(\.env(\..*)?|\.dev\.vars|\.admin-password\.txt|-token\.bin|.*\.pem|.*\.key|id_rsa|credentials\.json)$/
 
 /** 例外：.env.example 是纯占位模板（不含真实值），要进仓库 */
 const SECRET_ALLOW = new Set([
@@ -223,6 +243,62 @@ const SECRET_ALLOW = new Set([
   'back_end_api/.env.example',
   'front_end/.env.example',
 ])
+
+/** 本地扫描时要跳过的目录（构建产物、缓存、依赖、临时目录） */
+const SKIP_DIRS = new Set([
+  'node_modules',
+  'dist',
+  'dist-pages',
+  'dist-worker',
+  '.git',
+  '.wrangler',
+  '.edge-profile',
+  '.edge-probe',
+  'screenshots',
+  '_work',
+  'shots',
+])
+
+/** 本地扫描时要跳过的文件 */
+const SKIP_FILES = new Set([
+  'package-lock.json',
+  'demo-integrity.json', // 体检脚本每次跑都会重写的临时报告
+  '-token.bin', // GitHub 令牌的明文 dump，绝不能进仓库
+  '_cleanup-result.json',
+])
+
+/**
+ * 扫描本地工作区，把该进仓库的文件列出来
+ * ------------------------------------------------------------------
+ * 用的是和打包源码包同一套排除规则 ——
+ * 「能进源码包」和「能进仓库」应该是同一批文件，
+ * 两套规则各写一遍早晚会走样。
+ *
+ * 点开头的文件一律跳过，但 .env.example / .gitignore / .gitattributes 除外。
+ */
+async function collectLocalFiles(dir = ROOT, prefix = '', out = []) {
+  const entries = await readdir(dir, { withFileTypes: true })
+  for (const entry of entries) {
+    const rel = prefix ? `${prefix}/${entry.name}` : entry.name
+    const abs = path.join(dir, entry.name)
+
+    if (entry.isDirectory()) {
+      if (SKIP_DIRS.has(entry.name)) continue
+      await collectLocalFiles(abs, rel, out)
+      continue
+    }
+    if (!entry.isFile()) continue
+
+    if (entry.name.startsWith('.')) {
+      const keep = new Set(['.env.example', '.gitignore', '.gitattributes'])
+      if (!keep.has(entry.name)) continue
+    }
+    if (SKIP_FILES.has(entry.name)) continue
+
+    out.push(rel)
+  }
+  return out
+}
 
 console.log('【1/5】确认 token 与远端状态')
 const who = await gh(`/user`)
@@ -252,9 +328,15 @@ const remotePaths = (remoteTree.tree || [])
 const newFiles = FILES.filter((rel) => !remotePaths.includes(rel))
 const toSync = [...new Set([...remotePaths, ...newFiles])]
 
-// 本地有、远端没有、且不在显式清单里的新文件，也要带上（否则新文件永远传不上去）
-for (const rel of FILES) {
-  if (!toSync.includes(rel)) toSync.push(rel)
+// 自动扫描本地：远端没有、本地有的文件一律补上
+// （这才是真正防住「新建文件忘了登记 → 线上跑旧代码」的那道闸）
+const localFiles = await collectLocalFiles()
+const discovered = localFiles.filter((rel) => !toSync.includes(rel))
+for (const rel of discovered) toSync.push(rel)
+
+if (discovered.length) {
+  console.log(`   🆕 自动发现 ${discovered.length} 个新文件：`)
+  for (const rel of discovered) console.log(`      + ${rel}`)
 }
 
 let uploaded = 0

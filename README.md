@@ -28,7 +28,7 @@ node start.js
 打开：
 
 - 手机端前台 http://127.0.0.1:8100
-- PC 端后台 http://127.0.0.1:5100 （口令 `admin123456`）
+- PC 端后台 http://127.0.0.1:5100 （口令见 `back_end_api/.admin-password.txt`）
 - 接口健康检查 http://127.0.0.1:4100/api/health
 
 > 端口说明：`8000 / 5000 / 4000` 已被「公司企业官网」作业占用，本项目另起 8100 / 5100 / 4100。
@@ -40,19 +40,30 @@ node start.js
 | 脚本 | 内容 | 状态 |
 |---|---|---|
 | `back_end_api/supabase/schema.sql` | posts / comments / reports 建表 + RLS 策略 | ✅ 已执行 |
-| `back_end_api/supabase/02_reports_status.sql` | 给 reports 补 `status` / `handled_at` / `handled_by` | ⬜ 待执行 |
-| `back_end_api/supabase/storage-bucket.sql` | 建 Storage 公开桶 `images` | ⬜ 待执行 |
+| `back_end_api/supabase/02_reports_status.sql` | 给 reports 补 `status` / `handled_at` / `handled_by` | ✅ 已执行 |
+| `back_end_api/supabase/storage-bucket.sql` | 建 Storage 公开桶 `images` | ✅ 已执行 |
+| `back_end_api/supabase/parts/1~4` | 归属表 + 判定函数 + 收紧写权限 | ✅ 已执行 |
+| `back_end_api/supabase/parts/6` | 软删除与归属信任（`deleted_at` / `trusted` / 列级权限 / 审计表） | ⬜ **待执行** |
 
 表结构：
 
 ```sql
-posts    (id uuid PK, content text, image_url text, created_at timestamptz)
-comments (id uuid PK, post_id uuid FK→posts, content text, created_at timestamptz)
-reports  (id uuid PK, post_id uuid FK→posts, reason text, created_at timestamptz)
+posts      (id uuid PK, content text, image_url text, created_at timestamptz,
+             deleted_at timestamptz)              -- 软删除标记
+comments   (id uuid PK, post_id uuid FK→posts, content text, created_at timestamptz)
+reports    (id uuid PK, post_id uuid FK→posts, reason text, created_at timestamptz,
+             status text, handled_at timestamptz, handled_by text)
+post_owners(post_id uuid PK FK→posts, owner_id text, trusted boolean)
+admin_audit_log(id uuid PK, actor text, action text,
+                target_type text, target_id text, detail jsonb, created_at timestamptz)
 ```
 
-RLS 现状：三张表对 `anon` / `authenticated` 全部放开（读 / 写 / 改 / 删），
-保证前台匿名可发、后台可管。**生产环境应改用 service_role 并收紧写策略**。
+RLS 现状：**不是**「全部放开」。现在是三版演进后的状态 ——
+
+- 读：公开（树洞是公开广场），但已删除的帖子默认看不见（本人和后台除外）
+- 写：按「本人 / 后台 / 公开」三类分开，只有本人能删自己的树洞
+- **列级权限**：匿名角色对 `posts` 只能改 `deleted_at`，改不了正文
+- **归属信任**：认领来的归属只能删、不能改正文
 
 ## 四、功能清单
 

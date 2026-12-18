@@ -11,6 +11,8 @@ export interface Post {
   content: string
   imageUrl: string | null
   createdAt: string
+  /** 软删除标记：不为 null 表示已删除（本人 7 天内可恢复） */
+  deletedAt: string | null
 }
 
 /** 评论 */

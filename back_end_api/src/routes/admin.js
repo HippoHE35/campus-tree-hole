@@ -108,25 +108,60 @@ export function registerAdminRoutes(router, config) {
 
   /* ------------------------------- 树洞管理 ------------------------------- */
 
-  /** GET /api/admin/posts —— 分页 + 关键词搜索 */
+  /**
+   * GET /api/admin/posts —— 分页 + 关键词搜索
+   * query: status = active（默认）| deleted | all
+   */
   router.get('/api/admin/posts', async (ctx) => {
     if (!ctx.user) return fail(401, 'UNAUTHORIZED', '登录已失效，请重新登录')
 
     const page = Math.max(1, queryNumber(ctx.url, 'page', 1))
     const size = Math.min(100, Math.max(1, queryNumber(ctx.url, 'size', 20)))
     const keyword = queryString(ctx.url, 'keyword', '').trim()
+    const status = queryString(ctx.url, 'status', 'active')
 
-    const result = await ctx.store.listPosts({ page, size, keyword })
+    const result = await ctx.store.listPosts({ page, size, keyword, status })
     return json({ data: result })
   })
 
-  /** DELETE /api/admin/posts/:id —— 删除树洞（评论与举报由外键级联删除） */
+  /**
+   * DELETE /api/admin/posts/:id —— 删除树洞
+   *
+   * 默认是**物理删除**（内容审核动作，违规帖要立刻消失）。
+   * 加 ?soft=1 则只打 deleted_at 标记（可恢复）。
+   */
   router.delete('/api/admin/posts/:id', async (ctx) => {
     if (!ctx.user) return fail(401, 'UNAUTHORIZED', '登录已失效，请重新登录')
 
-    const result = await ctx.store.deletePost(ctx.params.id)
+    const soft = queryString(ctx.url, 'soft', '') === '1'
+    const result = await ctx.store.deletePost(ctx.params.id, { soft })
     if (!result.ok) return fail(404, 'NOT_FOUND', '这条树洞不存在或已被删除')
-    return json({ data: { id: ctx.params.id, deleted: true } })
+
+    await ctx.store.writeAudit({
+      action: soft ? 'post.soft_delete' : 'post.delete',
+      targetType: 'post',
+      targetId: ctx.params.id,
+      actor: ctx.user.sub,
+    })
+
+    return json({ data: { id: ctx.params.id, deleted: true, soft } })
+  })
+
+  /** POST /api/admin/posts/:id/restore —— 恢复被软删除的树洞 */
+  router.post('/api/admin/posts/:id/restore', async (ctx) => {
+    if (!ctx.user) return fail(401, 'UNAUTHORIZED', '登录已失效，请重新登录')
+
+    const result = await ctx.store.restorePost(ctx.params.id)
+    if (!result.ok) return fail(404, 'NOT_FOUND', '这条树洞不存在或无法恢复')
+
+    await ctx.store.writeAudit({
+      action: 'post.restore',
+      targetType: 'post',
+      targetId: ctx.params.id,
+      actor: ctx.user.sub,
+    })
+
+    return json({ data: { id: ctx.params.id, restored: true } })
   })
 
   /** GET /api/admin/posts/:id/comments —— 某条树洞下的评论 */
@@ -156,6 +191,14 @@ export function registerAdminRoutes(router, config) {
 
     const result = await ctx.store.deleteComment(ctx.params.id)
     if (!result.ok) return fail(404, 'NOT_FOUND', '这条评论不存在或已被删除')
+
+    await ctx.store.writeAudit({
+      action: 'comment.delete',
+      targetType: 'comment',
+      targetId: ctx.params.id,
+      actor: ctx.user.sub,
+    })
+
     return json({ data: { id: ctx.params.id, deleted: true } })
   })
 
@@ -194,6 +237,15 @@ export function registerAdminRoutes(router, config) {
       removePost: Boolean(removePost),
     })
     if (!result.ok) return fail(404, 'NOT_FOUND', '这条举报不存在')
+
+    await ctx.store.writeAudit({
+      action: removePost ? 'report.handle_remove_post' : 'report.update',
+      targetType: 'report',
+      targetId: ctx.params.id,
+      detail: { status, removePost: Boolean(removePost) },
+      actor: ctx.user.sub,
+    })
+
     return json({ data: result.report })
   })
 
@@ -223,7 +275,33 @@ export function registerAdminRoutes(router, config) {
 
     const result = await ctx.store.clearProcessedReports()
     if (!result.ok) return fail(500, 'CLEAR_FAILED', result.message || '清理失败')
+
+    await ctx.store.writeAudit({
+      action: 'report.clear_processed',
+      detail: { removed: result.removed },
+      actor: ctx.user.sub,
+    })
+
     return json({ data: { removed: result.removed } })
+  })
+
+  /* ------------------------------ 操作审计日志 ------------------------------ */
+
+  /**
+   * GET /api/admin/audit —— 管理员操作日志
+   *
+   * 之前后台删了什么、驳回了谁的举报，全都查不到 ——
+   * 站点是公开的，管理员口令一旦泄露就没有任何痕迹。
+   * 现在每一次后台写操作都会记一条。
+   */
+  router.get('/api/admin/audit', async (ctx) => {
+    if (!ctx.user) return fail(401, 'UNAUTHORIZED', '登录已失效，请重新登录')
+
+    const page = Math.max(1, queryNumber(ctx.url, 'page', 1))
+    const size = Math.min(200, Math.max(1, queryNumber(ctx.url, 'size', 50)))
+
+    const result = await ctx.store.listAudit({ page, size })
+    return json({ data: result })
   })
 }
 

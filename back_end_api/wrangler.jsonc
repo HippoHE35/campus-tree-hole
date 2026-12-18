@@ -20,8 +20,15 @@
   "vars": {
     "SUPABASE_URL": "https://nhxgiyxxotcgrdpeiqrl.supabase.co",
     "PORT": "4100",
-    // 允许跨域来源。线上也可以改成具体域名，逗号分隔
-    "ALLOWED_ORIGINS": "*"
+    // 允许跨域的来源：逗号分隔的名单
+    //
+    // ⚠️ 以前这里是 "*" —— 接口层会把任意来源原样反射回 Access-Control-Allow-Origin，
+    //    配了名单也白配（http.js 里那个 bug 已经修掉了，
+    //    现在名单外的来源压根拿不到这个头）。
+    //    写成 "*" 就等于又把这个洞打开了，所以这里给明确的名单。
+    "ALLOWED_ORIGINS": "https://campus-tree-hole.pages.dev,https://campus-tree-hole-admin.pages.dev",
+    // 限流开关（本地调试时可以用 RATE_LIMIT=off 关掉）
+    "RATE_LIMIT": "on"
   }
 
   // 敏感值用 secret（不要写在这里）：

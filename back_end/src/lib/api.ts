@@ -179,15 +179,37 @@ export const api = {
   overview: (days = 7) =>
     request<import('./types').Overview>(`/api/admin/overview?days=${days}`),
 
-  /** 树洞列表 */
-  posts: (page: number, size: number, keyword = '') =>
+  /**
+   * 树洞列表
+   * ------------------------------------------------------------------
+   * status: 'active'（默认，只看在用的）| 'deleted'（只看已删除的）| 'all'（全部）
+   */
+  posts: (page: number, size: number, keyword = '', status: 'active' | 'deleted' | 'all' = 'active') =>
     request<import('./types').Paged<import('./types').AdminPost>>(
-      `/api/admin/posts?page=${page}&size=${size}&keyword=${encodeURIComponent(keyword)}`,
+      `/api/admin/posts?page=${page}&size=${size}&keyword=${encodeURIComponent(keyword)}&status=${status}`,
     ),
 
-  /** 删除树洞 */
-  deletePost: (id: string) =>
-    request<{ id: string; deleted: boolean }>(`/api/admin/posts/${id}`, { method: 'DELETE' }),
+  /**
+   * 删除树洞
+   * ------------------------------------------------------------------
+   * soft = false（默认）：物理删除，内容立即消失，评论与举报一并清除。
+   * soft = true：只打「已删除」标记，前台看不见，但可以在后台恢复。
+   */
+  deletePost: (id: string, soft = false) =>
+    request<{ id: string; deleted: boolean; soft: boolean }>(
+      `/api/admin/posts/${id}${soft ? '?soft=1' : ''}`,
+      { method: 'DELETE' },
+    ),
+
+  /** 恢复一条被软删除的树洞 */
+  restorePost: (id: string) =>
+    request<{ id: string; restored: boolean }>(`/api/admin/posts/${id}/restore`, { method: 'POST' }),
+
+  /** 管理员操作审计日志（最新的在前） */
+  audit: (page: number, size: number) =>
+    request<import('./types').Paged<import('./types').AdminAudit>>(
+      `/api/admin/audit?page=${page}&size=${size}`,
+    ),
 
   /** 评论列表 */
   comments: (page: number, size: number, keyword = '') =>
