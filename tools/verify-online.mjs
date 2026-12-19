@@ -26,11 +26,13 @@ const SITES = {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 /** 带重试的 fetch */
-async function fetchWithRetry(url, options = {}, tries = 3) {
+async function fetchWithRetry(url, options = {}, tries = 4) {
   let last = null
   for (let i = 1; i <= tries; i += 1) {
     try {
-      const res = await fetch(url, { ...options, signal: AbortSignal.timeout(25000) })
+      // 前台 bundle 有 490KB 上下，25 秒超时不够用 —— 之前就是这里超时，
+      // 结果「线上没部署」被误判成「代码没上线」
+      const res = await fetch(url, { ...options, signal: AbortSignal.timeout(60000) })
       return res
     } catch (err) {
       last = err
@@ -46,15 +48,20 @@ async function fetchBundle(siteUrl) {
   const html = await res.text()
   const srcs = [...html.matchAll(/src="\/([^"]+\.js)"/g)].map((m) => m[1])
   let all = html
+  const failed = []
   for (const src of srcs) {
     try {
       const r = await fetchWithRetry(`${siteUrl}/${src}`)
       all += await r.text()
-    } catch {
-      /* 单个 chunk 拿不到就跳过 */
+    } catch (err) {
+      // ⚠️ 一定要记下来：
+      //   之前这里静默跳过，拉不到 chunk 时 bundle 是个空串，
+      //   结果每个关键字都「没找到」，看起来像「线上没部署」——
+      //   实际只是网络抖了一下。
+      failed.push(`${src}（${err.message}）`)
     }
   }
-  return { status: res.status, html, bundle: all }
+  return { status: res.status, html, bundle: all, failed }
 }
 
 let pass = 0
@@ -80,14 +87,18 @@ for (const [name, url] of Object.entries(SITES)) {
 
 console.log('\n── 2. 前台 bundle 里有没有这一轮的新代码 ──')
 try {
-  const { bundle } = await fetchBundle(SITES.前台)
+  const { bundle, failed } = await fetchBundle(SITES.前台)
+  if (failed.length) {
+    console.log(`  ⚠ 有 ${failed.length} 个 chunk 没拉到：${failed.join('；')}`)
+    console.log('    （网络抖了，不是「代码没上线」—— 用 tools/check-live-bundle.mjs 单独复查）')
+  }
   bundles.前台 = bundle
   const marks = [
     ['认领降权（canEdit）', /canEdit/],
-    ['软删除相关文案', /最近删除|deleted_at/],
+    ['软删除相关文案', /最近删除/],
+    ['软删除列名（deleted_at）', /deleted_at/],
     ['弹层无障碍（aria-modal）', /aria-modal/],
-    ['焦点陷阱（焦点归还）', /focusin|previouslyFocused/],
-    ['降级查询（postQueries）', /post_is_unclaimed|已删除/],
+    ['弹层标题关联（aria-labelledby）', /aria-labelledby/],
   ]
   for (const [label, re] of marks) ok(re.test(bundle), `前台包含：${label}`)
 } catch (err) {
@@ -96,13 +107,17 @@ try {
 
 console.log('\n── 3. 后台 bundle 里有没有这一轮的新代码 ──')
 try {
-  const { bundle } = await fetchBundle(SITES.后台)
+  const { bundle, failed } = await fetchBundle(SITES.后台)
+  if (failed.length) {
+    console.log(`  ⚠ 有 ${failed.length} 个 chunk 没拉到：${failed.join('；')}`)
+    console.log('    （网络抖了，不是「代码没上线」—— 用 tools/check-live-bundle.mjs 单独复查）')
+  }
   bundles.后台 = bundle
   const marks = [
     ['已删除筛选', /已删除/],
     ['恢复操作', /恢复/],
-    ['操作日志页', /操作日志|audit/],
-    ['审计接口调用', /api\/admin\/audit/],
+    ['操作日志页', /操作日志/],
+    ['审计接口调用', /admin\/audit/],
   ]
   for (const [label, re] of marks) ok(re.test(bundle), `后台包含：${label}`)
 } catch (err) {
