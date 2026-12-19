@@ -10,8 +10,11 @@
  *   import { getToken, gh } from './github-api.mjs'
  *   const token = await getToken()
  */
-import { execFileSync } from 'node:child_process'
+import { execFile, execFileSync } from 'node:child_process'
+import { promisify } from 'node:util'
 import path from 'node:path'
+
+const execFileAsync = promisify(execFile)
 
 const PS = `
 $ErrorActionPreference = 'Stop'
@@ -70,31 +73,115 @@ export async function getToken() {
   }
 }
 
-/** 调 GitHub API */
-export async function gh(path, { method = 'GET', body, token } = {}) {
+/**
+ * 调 GitHub API
+ * ------------------------------------------------------------------
+ * ⚠️ 这里用 **curl.exe** 当传输层，不用 fetch，也不用 node:https。
+ *
+ * 原因（实测，不是猜测）：
+ *   这台机器到 api.github.com 的链路对 Node 的 TLS 握手不友好 ——
+ *   同一个 DNS（20.205.243.168），同一时刻：
+ *     · node fetch（undici）      → ECONNRESET（TLS 握手中被切断）
+ *     · node https（默认 agent）  → ✅ 通
+ *     · node https（+servername） → ❌ ECONNRESET
+ *     · curl.exe                  → ✅ 200（带重试，稳定）
+ *
+ *   现象是「同一个请求有时通有时不通」，重试能扛过去，
+ *   但 curl 自带 `--retry` 和成熟的 TLS 重协商，比自己重试靠谱。
+ *
+ *   （Windows 10 1803 起自带 curl.exe，直接用，不用装任何东西。）
+ */
+export async function gh(apiPath, { method = 'GET', body, token, tries = 8 } = {}) {
   const t = token || (await getToken())
   if (!t) throw new Error('没有 GitHub token')
-  const res = await fetch(`https://api.github.com${path}`, {
-    method,
-    headers: {
-      Authorization: `Bearer ${t}`,
-      Accept: 'application/vnd.github+json',
-      'X-GitHub-Api-Version': '2022-11-28',
-      'User-Agent': 'mavis',
-      ...(body ? { 'Content-Type': 'application/json' } : {}),
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  })
-  const text = await res.text()
+
+  const url = `https://api.github.com${apiPath}`
+  const headers = [
+    `Authorization: Bearer ${t}`,
+    'Accept: application/vnd.github+json',
+    'X-GitHub-Api-Version: 2022-11-28',
+    'User-Agent: campus-tree-hole-push',
+  ]
+  if (body) headers.push('Content-Type: application/json')
+
+  // 响应体写到临时文件，避免中文/二进制被命令行编码搞坏
+  const stamp = `${process.pid}-${Math.random().toString(36).slice(2)}`
+  const tmp = path.join(process.env.TEMP || '', `gh-resp-${stamp}.json`)
+  const bodyFile = path.join(process.env.TEMP || '', `gh-body-${stamp}.json`)
+
+  const args = [
+    '-sS',
+    '-o', tmp,
+    '-w', '%{http_code}',
+    '--max-time', '60',
+    '--retry', '2',
+    '--retry-delay', '2',
+    '--retry-connrefused',
+    // ⚠️ 强制 HTTP/1.1：
+    //   这台机器到 api.github.com 的链路对 HTTP/2 多路复用不友好 ——
+    //   连续上传 blob 时频繁出现 "curl: (52) Empty reply from server"。
+    //   换成 HTTP/1.1 之后连接是一问一答，稳定性明显好一截。
+    '--http1.1',
+    '-X', method,
+    ...headers.flatMap((h) => ['-H', h]),
+    url,
+  ]
+  if (body) args.push('--data-binary', `@${bodyFile}`)
+
+  let status = '000'
+  let text = ''
+  let lastError = null
+
+  for (let attempt = 1; attempt <= tries; attempt += 1) {
+    try {
+      if (body) {
+        const { writeFile } = await import('node:fs/promises')
+        await writeFile(bodyFile, JSON.stringify(body), 'utf8')
+      }
+
+      const { stdout } = await execFileAsync('curl.exe', args, {
+        encoding: 'utf8',
+        maxBuffer: 32 * 1024 * 1024,
+        windowsHide: true,
+      })
+      status = String(stdout).trim().split(/\r?\n/).pop() || '000'
+
+      const { readFile } = await import('node:fs/promises')
+      text = await readFile(tmp, 'utf8')
+      lastError = null
+      break
+    } catch (err) {
+      // 网络层错误（连接被掐 / 空响应）值得重试
+      lastError = err
+      const msg = (err.stderr || err.message || '').toString().trim()
+      if (attempt < tries) {
+        console.log(`   ↻ ${method} ${apiPath} 第 ${attempt} 次失败（${msg.slice(0, 80)}），3 秒后重试`)
+        await new Promise((r) => setTimeout(r, 3000))
+      }
+    }
+  }
+
+  if (lastError) {
+    const msg = (lastError.stderr || lastError.message || '').toString().trim()
+    throw new Error(`curl 调用失败：${msg.slice(0, 200)}`)
+  }
+
+  {
+    const { rm } = await import('node:fs/promises')
+    await rm(tmp, { force: true }).catch(() => {})
+    await rm(bodyFile, { force: true }).catch(() => {})
+  }
+
   let json = null
   try {
     json = JSON.parse(text)
   } catch {
     json = { raw: text.slice(0, 300) }
   }
-  if (!res.ok) {
+
+  if (Number(status) >= 400 || status === '000') {
     const msg = json?.message || JSON.stringify(json).slice(0, 200)
-    throw new Error(`GitHub API ${res.status}: ${msg}`)
+    throw new Error(`GitHub API ${status}: ${msg}`)
   }
   return json
 }

@@ -363,6 +363,11 @@ for (const rel of toSync) {
   treeEntries.push({ path: rel, mode: '100644', type: 'blob', sha: blob.sha })
   uploaded += 1
   process.stdout.write('.')
+  // ⚠️ 每个 blob 之间歇一下：
+  //    连续一百多次 POST 打到 api.github.com，这条链路会开始掐连接
+  //    （表现为 "curl: (52) Empty reply from server"）。
+  //    放慢一点，200 个文件也就多花十几秒，换来的是一次推成功。
+  if (uploaded % 10 === 0) await new Promise((r) => setTimeout(r, 400))
 }
 for (const rel of DELETE) {
   treeEntries.push({ path: rel, mode: '100644', type: 'blob', sha: null })
