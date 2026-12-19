@@ -21,21 +21,55 @@
 import { supabase } from '@/lib/supabaseClient'
 import { forgetMyPost, rememberMyPost } from '@/lib/owner'
 
-/** 判断错误是不是「对象不存在」 */
-function isMissing(error: { message?: string } | null): boolean {
+/**
+ * 判断错误是不是「列 / 对象不存在」
+ * ------------------------------------------------------------------
+ * ⚠️ **必须同时看 code 和 message**，只看 message 会漏掉一整类错误：
+ *
+ *   PostgREST 对「这个列不存在」有两种报错，取决于请求怎么发的：
+ *     · SELECT 里 select 一个不存在的列
+ *       → {"code":"42703","message":"column posts.deleted_at does not exist"}
+ *     · PATCH 的 body 里带一个不存在的列
+ *       → {"code":"PGRST204","message":"Could not find the 'deleted_at' column of 'posts' in the schema cache"}
+ *
+ *   PGRST204 那条 message 里**既没有 "does not exist" 也没有 "PGRST204"**
+ *   （PGRST204 是 code 字段的值，不在 message 里）。
+ *   所以只拿 message 做正则匹配 → PATCH 的降级判断永远不成立 →
+ *   「删除自己的树洞」点了没反应、帖子还在。
+ *
+ *   这个坑踩过一次，教训是：**PostgREST 的错误码在 code 字段里，
+ *   拿 message 去匹配错误码是不行的。**
+ */
+function isMissing(error: { message?: string; code?: string } | null): boolean {
   if (!error) return false
-  return /column .* does not exist|PGRST204|42703/i.test(error.message || '')
+  const code = String(error.code || '')
+  const message = String(error.message || '')
+  if (code === '42703' || code === 'PGRST204' || code === '42P01') return true
+  return /column .* does not exist|could not find the .* column|undefined_column/i.test(message)
 }
 
-/** 判断错误是不是「PostgREST 里没有这个函数」 */
-function isFunctionMissing(error: { message?: string } | null): boolean {
+/**
+ * 判断错误是不是「PostgREST 里没有这个函数」
+ * ------------------------------------------------------------------
+ * 同理：函数不存在时是 PGRST202，
+ * message 是 "Could not find the function public.update_post in the schema cache" ——
+ * 这条 message 里带了 "could not find the function"，所以 message 匹配够用，
+ * 但还是把 code 也列上，别再靠猜。
+ */
+function isFunctionMissing(error: { message?: string; code?: string } | null): boolean {
   if (!error) return false
-  return /could not find the function|PGRST202|does not exist/i.test(error.message || '')
+  const code = String(error.code || '')
+  const message = String(error.message || '')
+  if (code === 'PGRST202') return true
+  return /could not find the function|does not exist/i.test(message)
 }
 
-/** 从报错里挑一句能给人看的中文 */
+/**
+ * 从报错里挑一句能给人看的中文
+ */
 export function friendlyError(error: unknown, fallback = '操作失败，请重试'): string {
   const message = error instanceof Error ? error.message : String(error || '')
+  const code = (error as { code?: string } | null)?.code || ''
   if (/row-level security|permission denied|42501/i.test(message)) {
     return '这条树洞不属于当前浏览器，操作被数据库拦下了'
   }
@@ -43,6 +77,10 @@ export function friendlyError(error: unknown, fallback = '操作失败，请重�
     return '这条树洞已被别人认领，操作被数据库拦下了'
   }
   if (/归属无法确认/i.test(message)) return '这条树洞的归属无法确认，不能修改正文'
+  // 数据库还没升级：说清楚原因，别丢一句 Postgres 的原文给用户看
+  if (code === 'PGRST204' || code === '42703' || /schema cache|does not exist/i.test(message)) {
+    return '数据库还没升级完成，这个功能暂时用不了'
+  }
   return message || fallback
 }
 

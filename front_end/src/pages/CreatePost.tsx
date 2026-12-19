@@ -13,13 +13,16 @@ const MAX_CONTENT = 500
  * 判断错误是不是「PostgREST 里没有这个函数」
  * ------------------------------------------------------------------
  * PostgREST 对不存在的函数会返回：
- *   Could not find the function public.create_post(...)
- *   或 PGRST202
+ *   {"code":"PGRST202","message":"Could not find the function public.create_post(...)"}
+ *
+ * ⚠️ PGRST202 是**错误码**，在 code 字段里，不在 message 里 ——
+ *    只拿 message 去匹配错误码是不行的（同 lib/postActions.ts 里的教训）。
  * 只有这一种才允许降级到「直接插表」，其他错误都当作真故障抛出去。
  */
-function isFunctionMissing(message?: string | null): boolean {
-  if (!message) return false
-  return /could not find the function|PGRST202|does not exist/i.test(message)
+function isFunctionMissing(error: { message?: string; code?: string } | null): boolean {
+  if (!error) return false
+  if (String(error.code || '') === 'PGRST202') return true
+  return /could not find the function|PGRST202|does not exist/i.test(error.message || '')
 }
 
 /**
@@ -100,7 +103,7 @@ export default function CreatePost() {
       // 只在「函数不存在」这一种明确的错误上降级 ——
       // 其它错误（网络、权限、内容校验）直接抛出去，
       // 免得把真实故障伪装成成功。
-      if (!isFunctionMissing(rpcError?.message)) {
+      if (!isFunctionMissing(rpcError)) {
         throw new Error(rpcError?.message || '发布失败，请重试')
       }
 

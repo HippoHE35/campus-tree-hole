@@ -283,16 +283,30 @@ export function createStore(config) {
   /**
    * 判断报错是不是「列不存在」
    * ------------------------------------------------------------------
-   * PostgREST 缺列时的报错长这样：
-   *   {"code":"42703","message":"column posts.deleted_at does not exist"}
-   * 只要错误码是 42703（undefined_column）就按缺列处理。
+   * ⚠️ PostgREST 对「列不存在」有**两种**报错，要一起认：
+   *   · SELECT 里 select 一个不存在的列
+   *     → {"code":"42703","message":"column posts.deleted_at does not exist"}
+   *   · PATCH 的 body 里带一个不存在的列
+   *     → {"code":"PGRST204","message":"Could not find the 'deleted_at' column of 'posts' in the schema cache"}
+   *
+   *   PGRST204 那条的 message 里既没有 "does not exist" 也没有 "PGRST204"
+   *   （错误码在 code 字段里，不在 message 里）。
+   *   只拿 message 匹配 → 软删除 / 恢复的降级判断永远不成立。
+   *
+   *   实测（2026-12-19）：第 6 段 SQL 还没跑时，
+   *   listPosts（SELECT）能降级成功，而 deletePost({soft})（PATCH）不能 ——
+   *   因为它们踩的是两种不同的错误码。
    */
   function isMissingColumn(error) {
+    const code = String(error?.code || '')
     const message = String(error?.message || '').toLowerCase()
     return (
-      error?.code === '42703' ||
+      code === '42703' ||
+      code === 'PGRST204' ||
+      code === '42P01' ||
       message.includes('does not exist') ||
-      message.includes('undefined_column')
+      message.includes('undefined_column') ||
+      message.includes('schema cache')
     )
   }
 
@@ -503,7 +517,7 @@ export function createStore(config) {
     let result = await db.request('reports', { method: 'GET', query, headers: adminHeaders })
 
     // 列不存在 → 去掉状态过滤重试，并把状态统一当作 open
-    if (result.error && /column .* does not exist|42703/i.test(result.error.message)) {
+    if (result.error && isMissingColumn(result.error)) {
       query = { ...legacyBase }
       result = await db.request('reports', { method: 'GET', query, headers: adminHeaders })
       if (result.error) throw new Error(result.error.message)
@@ -596,10 +610,9 @@ export function createStore(config) {
     if (updated.error) {
       return {
         ok: false,
-        message:
-          /column .* does not exist|42703/i.test(updated.error.message)
-            ? 'reports 表缺少 status 列，请先执行 back_end_api/supabase/02_reports_status.sql'
-            : updated.error.message,
+        message: isMissingColumn(updated.error)
+          ? 'reports 表缺少 status 列，请先执行 back_end_api/supabase/02_reports_status.sql'
+          : updated.error.message,
       }
     }
 

@@ -35,17 +35,21 @@ export interface PostRow {
 /**
  * 判断报错是不是「列不存在」
  * ------------------------------------------------------------------
- * PostgREST 缺列时的报错：
- *   {"code":"42703","message":"column posts.deleted_at does not exist"}
+ * PostgREST 对「列不存在」有两种报错，要一起认：
+ *   · SELECT 里 select 一个不存在的列
+ *     → {"code":"42703","message":"column posts.deleted_at does not exist"}
+ *   · PATCH 的 body 里带一个不存在的列
+ *     → {"code":"PGRST204","message":"Could not find the 'deleted_at' column of 'posts' in the schema cache"}
+ *
+ * PGRST204 那条的 message 里既没有 "does not exist" 也没有 "PGRST204"
+ * （错误码在 code 字段里）。只看 message 会漏掉一整类错误。
  */
 export function isMissingColumn(error: { message?: string; code?: string } | null): boolean {
   if (!error) return false
+  const code = String(error.code || '')
   const message = String(error.message || '')
-  return (
-    error.code === '42703' ||
-    error.code === 'PGRST204' ||
-    /column .* does not exist/i.test(message)
-  )
+  if (code === '42703' || code === 'PGRST204' || code === '42P01') return true
+  return /column .* does not exist|could not find the .* column|undefined_column/i.test(message)
 }
 
 /** 查一条帖子（老库自动降级） */
